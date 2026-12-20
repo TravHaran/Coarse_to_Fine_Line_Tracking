@@ -1,5 +1,7 @@
-# Tracking lines across file versions
+# Comp 3110 Project: Coarse-to-Fine Line Tracker
+Source Code Line Tracking Across File Versions
 
+A Language-Independent Approach for Tracking Source Code Lines.
 Given two UTF-8 files, the tracker prints the new line number for every original line.
 Numbering starts at 1. A result of `-1` means no match was found. A line may have
 been deleted, or the available evidence may have been insufficient.
