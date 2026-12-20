@@ -351,8 +351,8 @@ class CoarseToFineEngine:
         accepted, uncertain = self.confidence_gate(
             old_lines, new_lines, line_predictions
         )
-        
-        # unique exact match recover
+
+        # Stage 2: Unique exact-match recovery
         recovered = self.recover_exact_matches(
             old_lines,
             new_lines,
@@ -362,21 +362,8 @@ class CoarseToFineEngine:
 
         accepted.update(recovered)
         uncertain.difference_update(recovered.keys())
-        
-        # Context-based duplicate recovery
-        scores = self.generate_duplicate_candidates(
-            old_lines,
-            new_lines,
-            accepted,
-            uncertain
-        )
 
-        duplicates = self.mutual_best_matches(scores)
-
-        accepted.update(duplicates)
-        uncertain.difference_update(duplicates.keys())
-
-        # Stage 2: Token-level refinement
+        # Stage 3: Token-level refinement
         if uncertain:
 
             token_predictions = self.collect_token_predictions(
@@ -391,8 +378,24 @@ class CoarseToFineEngine:
             )
 
             accepted.update(refined)
+            uncertain.difference_update(refined.keys())
 
-        # Determine unmatched lines
+        # Stage 4: Context-based duplicate recovery
+        if uncertain:
+
+            scores = self.generate_duplicate_candidates(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain
+            )
+
+            duplicates = self.mutual_best_matches(scores)
+
+            accepted.update(duplicates)
+            uncertain.difference_update(duplicates.keys())
+
+        # Stage 5: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
@@ -407,6 +410,7 @@ class CoarseToFineEngine:
             if line not in matched_new
         ]
 
+        # Construct and validate final result
         result = (
             accepted,
             unmatched_old,
