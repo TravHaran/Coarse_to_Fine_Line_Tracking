@@ -1,105 +1,72 @@
-# Comp 3110 Project: Coarse-to-Fine Line Tracker
-Source Code Line Tracking Across File Versions
+# Tracking lines across file versions
 
-A Language-Independent Approach for Tracking Source Code Lines.
-Given two UTF-8 files, the tracker prints the new line number for every original line.
-Numbering starts at 1. A result of `-1` means no match was found. A line may have
-been deleted, or the available evidence may have been insufficient.
+V11 matches lines between two versions of a file. The bonus tool uses those matches to trace a bug fix back to a likely introducing commit.
 
-## Run the tracker
+Use **Python 3.10+ and Git**. Run commands from the repository root. No packages or training data are required.
 
-Use Python 3.10 or newer and Git on your PATH. The default tracker only needs
-the Python standard library. Run these commands from the repository root.
+## Compare files
 
 ```sh
 python3 main.py dataset/original/counter_v1.java dataset/modified/counter_v2.java
 ```
 
-Replace the paths with your own files, original first. Add `--verbose` for
-unmatched lines and timing. In the Counter example the method moves and the
-increment changes from `count++` to `count += 1`. These are three rows of the output.
+Replace the two paths with your files, original first. Line numbers start at 1.
+The example maps old line 7 (`count++`) to new line 11 (`count += 1`).
+A result of `-1` means the line was deleted or V11 could not establish a match.
 
-```text
-Old file line    New file line
-6                10
-7                11
-8                12
-```
-
-Both `python3 main.py` and `python3 -m src.main.main` run **coarse-to-fine (V11)**.
-No model, training step or third-party Python package is required.
-
-## How V11 works
-
-Start with [CoarseToFineEngine.diff](src/main/coarse_to_fine.py). Each pass
-returns additional matches. Later passes use the accepted pairs as anchors.
-
-1. Normalize each line while preserving line numbers and quoted literals.
-   Compare lines with Git's Myers, Minimal, Patience and Histogram modes.
-2. [Accept unambiguous matches](src/main/matching/candidates.py) and search
-   for unique lines that moved. If anything remains unresolved, run the
-   four modes on the full token sequences and refine only unresolved lines.
-3. [Compare neighbors](src/main/matching/context.py) for repeated text.
-   Four votes and four abstentions can resolve a line. A 4–4 tie needs
-   [character and token similarity](src/main/matching/similarity.py).
-   Project nearby anchors onto edited lines, then check duplicates again.
-4. [Recover blocks and joined lines](src/main/matching/blocks.py). A target
-   may be shared only when consecutive source lines reproduce its tokens
-   exactly. Validate the final assignments and report unmatched lines.
-
-For a Python caller, normalize each file and pass the lists to
-`CoarseToFineEngine().diff(old_lines, new_lines)`. The result contains
-the mapping dictionary, unmatched old lines and unmatched new lines.
-Use `mapping.get(old_line, -1)` to reproduce the displayed convention.
-
-## Reproduce the evaluation
+## Reproduce the line-tracking results
 
 ```sh
 python3 -m src.main.combined_benchmark --detailed
-python3 -m src.main.combined_benchmark --csv results/my_run.csv
 ```
-
-Choose an unused CSV filename. The benchmark scores each annotated original
-line once, including expected deletions. It ignores new-only lines. The XML
-labels are read separately from the source files.
 
 | Dataset | Pairs | Correct | Incorrect | Accuracy |
-| --- | ---: | ---: | ---: | ---: |
-| [Group](dataset/mappings) | 5 | 75/77 | 2 | 97.40% |
-| [Eclipse](eval_dataset/eclipseTest) | 28 | 269/298 | 29 | 90.27% |
-| Eclipse checked subset | 27 | 257/286 | 29 | 89.86% |
-| Group + all Eclipse | 33 | 344/375 | 31 | 91.73% |
+|---|---:|---:|---:|---:|
+| Group | 5 | 75/77 | 2 | 97.40% |
+| Eclipse | 28 | 269/298 | 29 | 90.27% |
+| Combined | 33 | 344/375 | 31 | 91.73% |
 
-The checked subset excludes DoubleCache and is already included in Eclipse.
-We used these examples during development. Repeated braces, changes to case
-or indentation and extensive rewrites can still lead to incorrect mappings.
+Each annotated original line counts once, including deletions.
+The Eclipse checked subset is already included. For the timing comparison, run
+`python3 runtime_benchmark.py`. It warms up both methods and reports median times over five runs. Times vary by machine. Run tests with `python3 -m unittest discover -s tests`.
 
-## Tests and diagnostics
+## Trace a bug fix
 
-Run all regression tests:
-
-```sh
-python3 -m unittest discover -s tests -v
-```
-
-To inspect individual line and token judge votes for mismatches in the group
-dataset:
+Supply a local repository, a non-merge fixing commit and the modified file's repository-relative path.
+This example downloads one Git history into a new folder.
 
 ```sh
-python3 -m src.main.coarse_to_fine_benchmark
+python3 -m src.bonus.fetch ../histories --project rdma-core
+python3 -m src.bonus ../histories/rdma-core 5698909d340f2418d1774280b33ed86af70e7714 libibverbs/cmd_srq.c
 ```
 
-The [results folder](results) contains the V9, V10 and V11 evaluation records.
-V11 is the submitted implementation; earlier experiments are available in Git
-history rather than maintained as separate runtime strategies.
+Expected commit → `9a09dd8fa5a23e8e97a4219f452331c33b181f76`.
 
-## References
+V11 follows modified and deleted lines back through up to 100 file revisions.
+Consecutive affected lines vote as a group. If the vote has no clear winner,
+nearby lines contribute less weight with increasing distance. A remaining tie
+or lack of evidence produces `No unique candidate`. The method can miss causes in other files.
 
-- [Git diff documentation](https://git-scm.com/docs/git-diff): Myers, Minimal,
-  Patience and Histogram are existing algorithms provided by Git.
-- [Python difflib documentation](https://docs.python.org/3/library/difflib.html):
-  Character and token sequence similarity.
-- H. Hu and M. Pradel, [CodeMapper: A Language-Agnostic Approach to Mapping
-  Code Regions Across Commits](https://arxiv.org/abs/2511.05205):
-  inspiration for using several diff modes, movement recovery and similarity.
-  The confidence gate and staged recovery rules are our own implementation.
+## Reproduce the bug-tracing results
+
+```sh
+python3 -m src.bonus.benchmark
+```
+
+This scores [saved predictions](results/bug_fixes.csv) against developer references for 520 fixes in 13 repositories.
+Region voting matched **318/520 (61.15%)** and Git blame matched **280/520 (53.85%)**.
+The baseline takes the most common blame commit on directly affected lines. Ties and missing predictions count as errors.
+
+To regenerate predictions from Git, use a separate empty folder. This downloads several GB and can take a while.
+The [snapshot list](results/snapshots.txt) records each GitHub project and history depth. An incomplete history or a different Git version may affect results.
+
+```sh
+python3 -m src.bonus.fetch ../all-histories
+python3 -m src.bonus.benchmark --repos ../all-histories --jobs 4
+```
+
+For just the example repository, run `python3 -m src.bonus.benchmark --repos ../histories --project rdma-core`.
+
+## Sources
+
+V11 combines [Git diff](https://git-scm.com/docs/git-diff) modes with [difflib](https://docs.python.org/3/library/difflib.html) similarity and our own matching rules. [CodeMapper](https://arxiv.org/abs/2511.05205) inspired the multiple comparisons. The bonus builds on [SZZ-style history tracing](https://arxiv.org/abs/2308.05060).
