@@ -1,0 +1,13 @@
+dpdk DPDK/dpdk 5500
+ovs openvswitch/ovs 8000
+u-boot u-boot/u-boot 5500
+qemu qemu/qemu 5500
+cilium cilium/cilium 7000
+git git/git 8000
+rdma-core linux-rdma/rdma-core 5500
+NetworkManager NetworkManager/NetworkManager 5500
+systemd systemd/systemd 5500
+ceph ceph/ceph 5500
+ovn ovn-org/ovn 4500
+util-linux util-linux/util-linux 4500
+lib libbpf/libbpf full
