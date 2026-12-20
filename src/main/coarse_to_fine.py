@@ -4,6 +4,9 @@ from .voting import aggregate_votes
 from .diff_engine import DiffResult, validate_result
 from collections import Counter, defaultdict
 
+from difflib import SequenceMatcher
+from .token_judges import tokenize_line
+
 
 class CoarseToFineEngine:
 
@@ -336,14 +339,278 @@ class CoarseToFineEngine:
                 recovered[old_line] = new_line
 
         return recovered
+
+    def recover_consensus(
+        self,
+        accepted: dict[int, int],
+        uncertain: set[int],
+        line_predictions: dict[str, dict[int, int]],
+        token_predictions: dict[str, dict[int, int]],
+        minimum_votes: int = 4
+    ) -> dict[int, int]:
+
+        all_predictions = {
+            **line_predictions,
+            **token_predictions
+        }
+
+        reserved = set(accepted.values())
+
+        proposed = {}
+
+        print("\n--- Consensus diagnostics ---")
+
+        for old_line in sorted(uncertain):
+
+            votes = Counter()
+
+            for mapping in all_predictions.values():
+
+                candidate = mapping.get(old_line)
+
+                if candidate is not None:
+                    votes[candidate] += 1
+
+            print(f"\nOld line {old_line}")
+            print(f"Votes: {dict(votes)}")
+
+            # Require unanimous agreement among active judges
+            if len(votes) != 1:
+                print("Rejected: No candidates or conflicting votes")
+                continue
+
+            new_line, support = votes.most_common(1)[0]
+
+            # Require sufficient supporting evidence
+            if support < minimum_votes:
+                print(f"Rejected: Insufficient support ({support} votes)")
+                continue
+
+            # Preserve previously accepted mappings
+            if new_line in reserved:
+                print(
+                    f"Rejected: Destination {new_line} "
+                    f"already reserved"
+                )
+                continue
+
+            proposed[old_line] = new_line
+
+            print(
+                f"Proposed: {old_line} -> {new_line} "
+                f"({support} votes)"
+            )
+
+        # Identify competing destination claims
+        destination_counts = Counter(proposed.values())
+
+        print("\nProposed mappings:", proposed)
+
+        for destination, count in destination_counts.items():
+
+            if count > 1:
+
+                competing_lines = [
+                    old_line
+                    for old_line, new_line in proposed.items()
+                    if new_line == destination
+                ]
+
+                print(
+                    f"Conflict: old lines {competing_lines} "
+                    f"compete for new line {destination}"
+                )
+
+        # Reject competing destination claims
+        recovered = {
+            old_line: new_line
+            for old_line, new_line in proposed.items()
+            if destination_counts[new_line] == 1
+        }
+
+        print("Recovered mappings:", recovered)
+        print("-" * 40)
+
+        return recovered
     
+    def character_similarity(
+        self,
+        old_line: str,
+        new_line: str
+    ) -> float:
+
+        return SequenceMatcher(
+            None,
+            old_line,
+            new_line,
+            autojunk=False
+        ).ratio()
+
+    def token_similarity(
+        self,
+        old_line: str,
+        new_line: str
+    ) -> float:
+
+        old_tokens = tokenize_line(old_line)
+        new_tokens = tokenize_line(new_line)
+
+        return SequenceMatcher(
+            None,
+            old_tokens,
+            new_tokens,
+            autojunk=False
+        ).ratio()
+
+    def combined_similarity(
+        self,
+        old_line: str,
+        new_line: str
+    ) -> float:
+
+        character = self.character_similarity(
+            old_line, new_line
+        )
+
+        token = self.token_similarity(
+            old_line, new_line
+        )
+
+        return (character + token) / 2
+
+    def resolve_similarity_tie(
+        self,
+        old_line: str,
+        candidates: list[int],
+        new_lines: list[str],
+        minimum_similarity: float = 0.60,
+        minimum_margin: float = 0.10
+    ) -> int | None:
+
+        if len(candidates) < 2:
+            return None
+
+        scores = []
+
+        for candidate in candidates:
+
+            content = new_lines[candidate - 1]
+
+            character = self.character_similarity(
+                old_line, content
+            )
+
+            token = self.token_similarity(
+                old_line, content
+            )
+
+            combined = (character + token) / 2
+
+            scores.append(
+                (candidate, combined, character, token)
+            )
+
+        scores.sort(
+            key=lambda item: item[1],
+            reverse=True
+        )
+
+        best = scores[0]
+        second = scores[1]
+
+        # Require sufficient similarity
+        if best[1] < minimum_similarity:
+            return None
+
+        # Require sufficient separation
+        if best[1] - second[1] < minimum_margin:
+            return None
+
+        # Require both metrics to favor the winner
+        for competitor in scores[1:]:
+
+            if best[2] <= competitor[2]:
+                return None
+
+            if best[3] <= competitor[3]:
+                return None
+
+        return best[0]
+
+    def recover_voting_ties(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int],
+        line_predictions: dict[str, dict[int, int]],
+        token_predictions: dict[str, dict[int, int]]
+    ) -> dict[int, int]:
+
+        all_predictions = {
+            **line_predictions,
+            **token_predictions
+        }
+
+        reserved = set(accepted.values())
+
+        proposed = {}
+
+        for old_line in uncertain:
+
+            votes = Counter()
+
+            for mapping in all_predictions.values():
+
+                candidate = mapping.get(old_line)
+
+                if candidate is not None:
+                    votes[candidate] += 1
+
+            # Require exactly two competing candidates
+            if len(votes) != 2:
+                continue
+
+            # Require a 4-4 voting tie
+            if sorted(votes.values()) != [4, 4]:
+                continue
+
+            candidates = list(votes.keys())
+
+            # Rank candidates using content similarity
+            winner = self.resolve_similarity_tie(
+                old_lines[old_line - 1],
+                candidates,
+                new_lines
+            )
+
+            if winner is None:
+                continue
+
+            # Preserve previously accepted mappings
+            if winner in reserved:
+                continue
+
+            proposed[old_line] = winner
+
+        # Prevent multiple old lines claiming one destination
+        destination_counts = Counter(proposed.values())
+
+        recovered = {
+            old_line: new_line
+            for old_line, new_line in proposed.items()
+            if destination_counts[new_line] == 1
+        }
+
+        return recovered
+
     def diff(
         self,
         old_lines: list[str],
         new_lines: list[str]
     ) -> DiffResult:
 
-        # Stage 1: Line-level analysis
+        # Stage 1: Line-level confidence gate
         line_predictions = self.collect_line_predictions(
             old_lines, new_lines
         )
@@ -364,6 +631,8 @@ class CoarseToFineEngine:
         uncertain.difference_update(recovered.keys())
 
         # Stage 3: Token-level refinement
+        token_predictions = {}
+
         if uncertain:
 
             token_predictions = self.collect_token_predictions(
@@ -395,7 +664,35 @@ class CoarseToFineEngine:
             accepted.update(duplicates)
             uncertain.difference_update(duplicates.keys())
 
-        # Stage 5: Determine unmatched lines
+        # Stage 5: Active-judge consensus recovery
+        if uncertain:
+
+            consensus = self.recover_consensus(
+                accepted,
+                uncertain,
+                line_predictions,
+                token_predictions
+            )
+
+            accepted.update(consensus)
+            uncertain.difference_update(consensus.keys())
+
+        # Stage 6: Similarity-based tie resolution
+        if uncertain:
+
+            ties = self.recover_voting_ties(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain,
+                line_predictions,
+                token_predictions
+            )
+
+            accepted.update(ties)
+            uncertain.difference_update(ties.keys())
+
+        # Stage 7: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
@@ -410,7 +707,6 @@ class CoarseToFineEngine:
             if line not in matched_new
         ]
 
-        # Construct and validate final result
         result = (
             accepted,
             unmatched_old,
