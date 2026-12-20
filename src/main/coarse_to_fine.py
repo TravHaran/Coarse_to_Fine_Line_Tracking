@@ -41,7 +41,7 @@ class CoarseToFineEngine:
             # Tokenize whole files, but only vote on unresolved sources.
             predictions = {**lines, **self.collect_token_predictions(old_lines, new_lines)}
             votes = candidates.aggregate_candidates(predictions, len(old_lines))
-            accept(candidates.refine_uncertain(accepted, remaining, predictions))
+            accept(candidates.refine_uncertain(accepted, remaining, votes))
             accept(context.recover_duplicates(old_lines, new_lines, accepted, remaining))
             accept(candidates.recover_consensus(accepted, remaining, votes))
             accept(similarity.recover_voting_ties(old_lines, new_lines, accepted, remaining, votes))

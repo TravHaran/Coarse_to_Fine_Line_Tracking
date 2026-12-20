@@ -24,10 +24,8 @@ Old file line    New file line
 8                12
 ```
 
-The root command runs **coarse-to-fine (V11)**. The earlier module command
-`python3 -m src.main.main` keeps its majority-vote default. Both commands accept
-`--strategy coarse-to-fine`, `--strategy majority` and `--strategy ml`.
-The ML comparison requires additional dependencies and a trusted model.
+Both `python3 main.py` and `python3 -m src.main.main` run **coarse-to-fine (V11)**.
+No model, training step or third-party Python package is required.
 
 ## How V11 works
 
@@ -74,19 +72,32 @@ The checked subset excludes DoubleCache and is already included in Eclipse.
 We used these examples during development. Repeated braces, changes to case
 or indentation and extensive rewrites can still lead to incorrect mappings.
 
-## Test and compare
+## Tests and diagnostics
 
-Run the V11 regression cases without ML dependencies, or install the optional
-packages in a virtual environment for the full suite.
+Run all regression tests:
 
 ```sh
-python3 -m unittest discover -s tests -p 'test_coarse_to_fine.py'
-python3 -m unittest discover -s tests -p 'test_consolidation.py'
-python3 -m pip install -r requirements-ml.txt
 python3 -m unittest discover -s tests -v
 ```
 
-See [experiments and references](docs/experiments.md) for the majority
-baseline, ML training, GitHub file demo and historical benchmark metrics.
-Those experiments use different scoring modes. Use the combined benchmark
-above to reproduce the report.
+To inspect individual line and token judge votes for mismatches in the group
+dataset:
+
+```sh
+python3 -m src.main.coarse_to_fine_benchmark
+```
+
+The [results folder](results) contains the V9, V10 and V11 evaluation records.
+V11 is the submitted implementation; earlier experiments are available in Git
+history rather than maintained as separate runtime strategies.
+
+## References
+
+- [Git diff documentation](https://git-scm.com/docs/git-diff): Myers, Minimal,
+  Patience and Histogram are existing algorithms provided by Git.
+- [Python difflib documentation](https://docs.python.org/3/library/difflib.html):
+  Character and token sequence similarity.
+- H. Hu and M. Pradel, [CodeMapper: A Language-Agnostic Approach to Mapping
+  Code Regions Across Commits](https://arxiv.org/abs/2511.05205):
+  inspiration for using several diff modes, movement recovery and similarity.
+  The confidence gate and staged recovery rules are our own implementation.

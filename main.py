@@ -3,4 +3,4 @@
 from src.main.main import main
 
 if __name__ == "__main__":
-    raise SystemExit(main(default_strategy="coarse-to-fine"))
+    raise SystemExit(main())

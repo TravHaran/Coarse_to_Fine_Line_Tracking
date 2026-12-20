@@ -1,8 +1,6 @@
 """Line-level anchors and votes from the four line and four token judges."""
 
-from collections import Counter
-
-from ..voting import aggregate_votes
+from collections import Counter, defaultdict
 
 Mapping = dict[int, int]
 Predictions = dict[str, Mapping]
@@ -64,15 +62,25 @@ def recover_exact_matches(
     }
 
 
-def refine_uncertain(accepted: Mapping, uncertain: set[int], predictions: Predictions) -> Mapping:
-    """Require a strict majority of the original eight votes, including abstentions."""
-    remaining = {
-        name: {i: j for i, j in mapping.items() if i in uncertain}
-        for name, mapping in predictions.items()
-    }
-    winners = aggregate_votes(remaining, threshold=5).mapping
+def refine_uncertain(accepted: Mapping, uncertain: set[int], votes: Votes) -> Mapping:
+    """Accept five of eight votes; resolve target conflicts by support, not line number."""
     reserved = set(accepted.values())
-    return {i: j for i, j in winners.items() if j not in reserved}
+    claims: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for i in sorted(uncertain):
+        if not votes[i]:
+            continue
+        j, support = votes[i].most_common(1)[0]
+        # Only one candidate can receive five of the eight available votes.
+        if support >= 5 and j not in reserved:
+            claims[j].append((i, support))
+
+    matches = {}
+    for j, claimants in claims.items():
+        maximum = max(support for _, support in claimants)
+        winners = [i for i, support in claimants if support == maximum]
+        if len(winners) == 1:
+            matches[winners[0]] = j
+    return matches
 
 
 def recover_consensus(

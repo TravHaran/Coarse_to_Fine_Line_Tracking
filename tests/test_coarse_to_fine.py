@@ -20,6 +20,26 @@ class MatchingTests(unittest.TestCase):
             candidates.confidence_gate(lines, lines, predictions, 4), ({}, {1, 2, 3, 4})
         )
 
+    def test_majority_requires_five_of_eight_votes(self):
+        votes = {
+            1: Counter({3: 5, 4: 3}),
+            2: Counter({5: 4}),
+            3: Counter({6: 4, 7: 4}),
+            4: Counter(),
+        }
+        self.assertEqual(candidates.refine_uncertain({}, set(votes), votes), {1: 3})
+
+    def test_majority_resolves_target_conflicts_by_support(self):
+        votes = {
+            1: Counter({3: 5}),
+            2: Counter({3: 6}),
+            3: Counter({4: 6}),
+            4: Counter({4: 6}),
+            5: Counter({5: 8}),  # Reserved destination.
+            6: Counter({6: 8}),  # Already resolved source.
+        }
+        self.assertEqual(candidates.refine_uncertain({6: 5}, {1, 2, 3, 4, 5}, votes), {2: 3})
+
     def test_four_votes_need_unanimous_active_judges(self):
         votes = {1: Counter({3: 4}), 2: Counter({4: 4, 5: 4}), 3: Counter({6: 3})}
         self.assertEqual(candidates.recover_consensus({}, set(votes), votes), {1: 3})
