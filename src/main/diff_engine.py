@@ -17,12 +17,11 @@ class DiffEngine(Protocol):
     def diff(self, old_lines: list[str], new_lines: list[str]) -> DiffResult:
         """Return mappings, unmatched old lines, and unmatched new lines."""
 
-def validate_consolidations(
-    mapping: dict[int, int],
-    old_lines: list[str],
-    new_lines: list[str]
-) -> None:
 
+def validate_consolidations(
+    mapping: dict[int, int], old_lines: list[str], new_lines: list[str]
+) -> None:
+    """Only adjacent nonempty source lines can reproduce one destination."""
     from collections import defaultdict
     from .token_judges import tokenize_line
 
@@ -33,7 +32,6 @@ def validate_consolidations(
         destinations[new_line].append(old_line)
 
     for destination, sources in destinations.items():
-
         # Ordinary one-to-one mapping
         if len(sources) == 1:
             continue
@@ -41,43 +39,30 @@ def validate_consolidations(
         sources.sort()
 
         # Require consecutive original lines
-        expected_sources = list(
-            range(sources[0], sources[-1] + 1)
-        )
+        expected_sources = list(range(sources[0], sources[-1] + 1))
 
         if sources != expected_sources:
-            raise ValueError(
-                f"Non-contiguous consolidation "
-                f"at destination {destination}"
-            )
+            raise ValueError(f"Non-contiguous consolidation at destination {destination}")
 
         # Reconstruct the original token sequence
         combined_tokens = []
 
         for source in sources:
-
             tokens = tokenize_line(old_lines[source - 1])
 
             if not tokens:
-                raise ValueError(
-                    f"Empty line in consolidation "
-                    f"at source {source}"
-                )
+                raise ValueError(f"Empty line in consolidation at source {source}")
 
             combined_tokens.extend(tokens)
 
         # Tokenize the destination
-        target_tokens = tokenize_line(
-            new_lines[destination - 1]
-        )
+        target_tokens = tokenize_line(new_lines[destination - 1])
 
         # Require exact token-sequence equality
         if combined_tokens != target_tokens:
-            raise ValueError(
-                f"Invalid consolidation at "
-                f"destination {destination}"
-            )
-            
+            raise ValueError(f"Invalid consolidation at destination {destination}")
+
+
 def validate_result(
     result: DiffResult,
     old_line_count: int,
@@ -85,7 +70,7 @@ def validate_result(
     *,
     allow_consolidation: bool = False,
     old_lines: list[str] | None = None,
-    new_lines: list[str] | None = None
+    new_lines: list[str] | None = None,
 ) -> None:
     """Raise ``ValueError`` if a result violates the public interface."""
     if not isinstance(result, tuple) or len(result) != 3:
@@ -104,7 +89,15 @@ def validate_result(
     if any(type(line) is not int or line < 1 or line > new_line_count for line in new_values):
         raise ValueError("Mapped new line numbers must be valid one-based line numbers")
     if len(set(new_values)) != len(new_values):
-        raise ValueError("A new line may be mapped at most once")
+        if not allow_consolidation:
+            raise ValueError("A new line may be mapped at most once")
+
+        if old_lines is None or new_lines is None:
+            raise ValueError("Source lines are required to validate consolidations")
+        if len(old_lines) != old_line_count or len(new_lines) != new_line_count:
+            raise ValueError("Source lengths must agree with line counts")
+
+        validate_consolidations(mapping, old_lines, new_lines)
 
     for lines, limit, label in (
         (unmatched_old, old_line_count, "old"),
@@ -112,16 +105,8 @@ def validate_result(
     ):
         if any(type(line) is not int or line < 1 or line > limit for line in lines):
             raise ValueError(f"Unmatched {label} line numbers must be valid one-based line numbers")
-        if len(set(new_values)) != len(new_values):
-            if not allow_consolidation:
-                raise ValueError("A new line may be mapped at most once")
-
-            if old_lines is None or new_lines is None:
-                raise ValueError(
-                    "Source lines are required to validate consolidations"
-                )
-
-            validate_consolidations(mapping, old_lines, new_lines)
+        if len(set(lines)) != len(lines):
+            raise ValueError(f"An unmatched {label} line may be listed at most once")
 
     if set(old_values) & set(unmatched_old):
         raise ValueError("An old line cannot be both matched and unmatched")
@@ -131,16 +116,3 @@ def validate_result(
         raise ValueError("Every old line must be either matched or unmatched")
     if set(new_values) | set(unmatched_new) != set(range(1, new_line_count + 1)):
         raise ValueError("Every new line must be either matched or unmatched")
-
-
-class CustomDiffEngine:
-    """Starting point for the project's future custom algorithm.
-
-    Implement ``diff`` here, or create a separate class with the same method.
-    The benchmark runner accepts any object implementing :class:`DiffEngine`.
-    Keep predictions independent of dataset ground truth.
-    """
-
-    def diff(self, old_lines: list[str], new_lines: list[str]) -> DiffResult:
-        """Return one-to-one exact matches and unresolved line numbers."""
-        raise NotImplementedError("Implement the custom diff algorithm here")
