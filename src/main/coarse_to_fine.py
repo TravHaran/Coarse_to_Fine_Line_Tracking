@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 
 from difflib import SequenceMatcher
 from .token_judges import tokenize_line
+import re
 
 
 class CoarseToFineEngine:
@@ -696,7 +697,219 @@ class CoarseToFineEngine:
 
         return recovered
 
+    def generate_block_candidates(
+        self,
+        accepted: dict[int, int],
+        uncertain: set[int],
+        line_predictions: dict[str, dict[int, int]],
+        token_predictions: dict[str, dict[int, int]],
+        minimum_votes: int = 4
+    ) -> dict[int, int]:
 
+        all_predictions = {
+            **line_predictions,
+            **token_predictions
+        }
+
+        reserved = set(accepted.values())
+
+        proposals = {}
+
+        for old_line in uncertain:
+
+            votes = Counter()
+
+            for mapping in all_predictions.values():
+
+                if old_line in mapping:
+                    votes[mapping[old_line]] += 1
+
+            if not votes:
+                continue
+
+            candidate, support = votes.most_common(1)[0]
+
+            # Require sufficient evidence
+            if support < minimum_votes:
+                continue
+
+            # Reject tied candidates
+            if list(votes.values()).count(support) > 1:
+                continue
+
+            # Preserve already accepted mappings
+            if candidate in reserved:
+                continue
+
+            proposals[old_line] = candidate
+
+        return proposals
+
+    def recover_consistent_blocks(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int],
+        line_predictions: dict[str, dict[int, int]],
+        token_predictions: dict[str, dict[int, int]],
+        minimum_length: int = 3,
+        minimum_similarity: float = 0.60
+    ) -> dict[int, int]:
+
+        proposals = self.generate_block_candidates(
+            accepted,
+            uncertain,
+            line_predictions,
+            token_predictions
+        )
+
+        recovered = {}
+
+        for old_line, new_line in proposals.items():
+
+            # Only examine the beginning of a block
+            if proposals.get(old_line - 1) == new_line - 1:
+                continue
+
+            block_size = 1
+
+            # Extend the block while displacement is constant
+            while (
+                proposals.get(old_line + block_size)
+                == new_line + block_size
+            ):
+                block_size += 1
+
+            # Ignore short blocks
+            if block_size < minimum_length:
+                continue
+
+            similarities = []
+
+            for offset in range(block_size):
+
+                old_content = old_lines[old_line + offset - 1]
+                new_content = new_lines[new_line + offset - 1]
+
+                score = self.combined_similarity(
+                    old_content,
+                    new_content
+                )
+
+                similarities.append(score)
+
+            average_similarity = (
+                sum(similarities) / block_size
+            )
+
+            # Require sufficient collective similarity
+            if average_similarity < minimum_similarity:
+                continue
+
+            for offset in range(block_size):
+
+                recovered[old_line + offset] = (
+                    new_line + offset
+                )
+
+        # Preserve one-to-one correspondence
+        destination_counts = Counter(recovered.values())
+
+        return {
+            old_line: new_line
+            for old_line, new_line in recovered.items()
+            if destination_counts[new_line] == 1
+        }
+
+    def extract_identifiers(
+        self,
+        line: str,
+        minimum_length: int = 6
+    ) -> set[str]:
+
+        identifiers = re.findall(
+            r"[a-zA-Z_][a-zA-Z_0-9]*",
+            line
+        )
+
+        return {
+            identifier.lower()
+            for identifier in identifiers
+            if len(identifier.replace("_", "")) >= minimum_length
+        }
+        
+    def has_identifier_transformation(
+        self,
+        old_line: str,
+        new_line: str
+    ) -> bool:
+
+        old_identifiers = self.extract_identifiers(old_line)
+        new_identifiers = self.extract_identifiers(new_line)
+
+        for old_identifier in old_identifiers:
+
+            for new_identifier in new_identifiers:
+
+                # Require a spelling transformation
+                if old_identifier == new_identifier:
+                    continue
+
+                old_normalized = old_identifier.replace("_", "")
+                new_normalized = new_identifier.replace("_", "")
+
+                if old_normalized == new_normalized:
+                    return True
+
+        return False
+
+    def recover_identifier_transformations(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int]
+    ) -> dict[int, int]:
+
+        reserved = set(accepted.values())
+
+        recovered = {}
+
+        for old_line in uncertain:
+
+            # Require two consecutive neighboring anchors
+            first_anchor = accepted.get(old_line + 1)
+            second_anchor = accepted.get(old_line + 2)
+
+            if first_anchor is None or second_anchor is None:
+                continue
+
+            # Predict destination using the first anchor
+            candidate = first_anchor - 1
+
+            # Verify consistent displacement
+            if second_anchor != candidate + 2:
+                continue
+
+            # Validate destination
+            if candidate < 1 or candidate > len(new_lines):
+                continue
+
+            if candidate in reserved:
+                continue
+
+            old_content = old_lines[old_line - 1]
+            new_content = new_lines[candidate - 1]
+
+            # Verify identifier transformation
+            if self.has_identifier_transformation(
+                old_content,
+                new_content
+            ):
+                recovered[old_line] = candidate
+
+        return recovered
 
     def diff(
         self,
@@ -812,8 +1025,36 @@ class CoarseToFineEngine:
 
             accepted.update(duplicates)
             uncertain.difference_update(duplicates.keys())
+        
+        # Stage 9: Block-consistency recovery
+        if uncertain:
 
-        # Stage 9: Determine unmatched lines
+            blocks = self.recover_consistent_blocks(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain,
+                line_predictions,
+                token_predictions
+            )
+
+            accepted.update(blocks)
+            uncertain.difference_update(blocks.keys())
+
+        # Stage 10: Identifier transformation recovery
+        if uncertain:
+
+            identifiers = self.recover_identifier_transformations(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain
+            )
+
+            accepted.update(identifiers)
+            uncertain.difference_update(identifiers.keys())
+    
+        # Stage 11: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
