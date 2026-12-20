@@ -355,10 +355,7 @@ class CoarseToFineEngine:
         }
 
         reserved = set(accepted.values())
-
         proposed = {}
-
-        print("\n--- Consensus diagnostics ---")
 
         for old_line in sorted(uncertain):
 
@@ -371,65 +368,30 @@ class CoarseToFineEngine:
                 if candidate is not None:
                     votes[candidate] += 1
 
-            print(f"\nOld line {old_line}")
-            print(f"Votes: {dict(votes)}")
-
             # Require unanimous agreement among active judges
             if len(votes) != 1:
-                print("Rejected: No candidates or conflicting votes")
                 continue
 
             new_line, support = votes.most_common(1)[0]
 
             # Require sufficient supporting evidence
             if support < minimum_votes:
-                print(f"Rejected: Insufficient support ({support} votes)")
                 continue
 
             # Preserve previously accepted mappings
             if new_line in reserved:
-                print(
-                    f"Rejected: Destination {new_line} "
-                    f"already reserved"
-                )
                 continue
 
             proposed[old_line] = new_line
 
-            print(
-                f"Proposed: {old_line} -> {new_line} "
-                f"({support} votes)"
-            )
-
-        # Identify competing destination claims
+        # Reject competing destination claims
         destination_counts = Counter(proposed.values())
 
-        print("\nProposed mappings:", proposed)
-
-        for destination, count in destination_counts.items():
-
-            if count > 1:
-
-                competing_lines = [
-                    old_line
-                    for old_line, new_line in proposed.items()
-                    if new_line == destination
-                ]
-
-                print(
-                    f"Conflict: old lines {competing_lines} "
-                    f"compete for new line {destination}"
-                )
-
-        # Reject competing destination claims
         recovered = {
             old_line: new_line
             for old_line, new_line in proposed.items()
             if destination_counts[new_line] == 1
         }
-
-        print("Recovered mappings:", recovered)
-        print("-" * 40)
 
         return recovered
     
@@ -836,8 +798,22 @@ class CoarseToFineEngine:
 
             accepted.update(modified)
             uncertain.difference_update(modified.keys())
+        # Stage 8: Second contextual duplicate recovery pass
+        if uncertain:
 
-        # Stage 8: Determine unmatched lines
+            scores = self.generate_duplicate_candidates(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain
+            )
+
+            duplicates = self.mutual_best_matches(scores)
+
+            accepted.update(duplicates)
+            uncertain.difference_update(duplicates.keys())
+
+        # Stage 9: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
