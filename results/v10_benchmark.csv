@@ -1,0 +1,376 @@
+dataset,case,checked,old,expected,predicted,status
+Group,ValidAnagram,,1,1,1,correct
+Group,ValidAnagram,,2,2,2,correct
+Group,ValidAnagram,,3,5,5,correct
+Group,ValidAnagram,,4,6,6,correct
+Group,ValidAnagram,,5,3,3,correct
+Group,ValidAnagram,,6,4,4,correct
+Group,ValidAnagram,,7,7,7,correct
+Group,ValidAnagram,,8,8,8,correct
+Group,ValidAnagram,,9,10,10,correct
+Group,ValidAnagram,,10,11,11,correct
+Group,calculator,,1,1,1,correct
+Group,calculator,,2,5,5,correct
+Group,calculator,,3,6,6,correct
+Group,calculator,,4,7,7,correct
+Group,calculator,,5,8,8,correct
+Group,calculator,,6,9,9,correct
+Group,calculator,,7,10,10,correct
+Group,calculator,,8,2,2,correct
+Group,calculator,,9,3,3,correct
+Group,calculator,,10,4,4,correct
+Group,calculator,,11,11,11,correct
+Group,calculator,,12,12,12,correct
+Group,calculator,,13,13,16,change
+Group,calculator,,14,17,17,correct
+Group,counter,,1,1,1,correct
+Group,counter,,2,2,2,correct
+Group,counter,,3,4,4,correct
+Group,counter,,4,5,5,correct
+Group,counter,,5,6,6,correct
+Group,counter,,6,10,10,correct
+Group,counter,,7,11,11,correct
+Group,counter,,8,12,12,correct
+Group,counter,,9,7,7,correct
+Group,counter,,10,8,8,correct
+Group,counter,,11,9,9,correct
+Group,counter,,12,13,13,correct
+Group,mincostclimbingstairs,,1,1,1,correct
+Group,mincostclimbingstairs,,2,2,2,correct
+Group,mincostclimbingstairs,,3,3,3,correct
+Group,mincostclimbingstairs,,4,4,4,correct
+Group,mincostclimbingstairs,,5,5,5,correct
+Group,mincostclimbingstairs,,6,6,6,correct
+Group,mincostclimbingstairs,,7,7,7,correct
+Group,mincostclimbingstairs,,8,-1,-1,correct
+Group,mincostclimbingstairs,,9,8,-1,elimination
+Group,mincostclimbingstairs,,10,-1,-1,correct
+Group,mincostclimbingstairs,,11,-1,-1,correct
+Group,mincostclimbingstairs,,12,-1,-1,correct
+Group,mincostclimbingstairs,,13,-1,-1,correct
+Group,mincostclimbingstairs,,14,9,9,correct
+Group,mincostclimbingstairs,,15,10,10,correct
+Group,mincostclimbingstairs,,16,15,15,correct
+Group,mincostclimbingstairs,,17,13,13,correct
+Group,mincostclimbingstairs,,18,14,14,correct
+Group,mincostclimbingstairs,,19,12,12,correct
+Group,mincostclimbingstairs,,20,16,16,correct
+Group,mincostclimbingstairs,,21,17,17,correct
+Group,mincostclimbingstairs,,22,18,18,correct
+Group,perfectsquares,,1,1,1,correct
+Group,perfectsquares,,2,2,2,correct
+Group,perfectsquares,,3,3,3,correct
+Group,perfectsquares,,4,4,4,correct
+Group,perfectsquares,,5,5,5,correct
+Group,perfectsquares,,6,6,6,correct
+Group,perfectsquares,,7,7,7,correct
+Group,perfectsquares,,8,8,8,correct
+Group,perfectsquares,,9,9,9,correct
+Group,perfectsquares,,10,10,10,correct
+Group,perfectsquares,,11,12,12,correct
+Group,perfectsquares,,12,14,14,correct
+Group,perfectsquares,,13,15,15,correct
+Group,perfectsquares,,14,16,16,correct
+Group,perfectsquares,,15,17,17,correct
+Group,perfectsquares,,16,18,18,correct
+Group,perfectsquares,,17,19,19,correct
+Group,perfectsquares,,18,20,20,correct
+Group,perfectsquares,,19,21,21,correct
+Instructor,ASTResolving 1->2,True,114,112,110,change
+Instructor,ASTResolving 1->2,True,115,112,-1,elimination
+Instructor,ASTResolving 1->2,True,117,118,118,correct
+Instructor,ASTResolving 1->2,True,118,119,119,correct
+Instructor,ASTResolving 1->2,True,119,120,120,correct
+Instructor,ASTResolving 1->2,True,120,121,121,correct
+Instructor,ASTResolving 1->2,True,121,122,122,correct
+Instructor,ASTResolving 1->2,True,122,123,123,correct
+Instructor,ASTResolving 1->2,True,124,126,126,correct
+Instructor,ASTResolving 1->2,True,125,127,127,correct
+Instructor,ASTResolving 1->2,True,126,128,128,correct
+Instructor,ASTResolving 1->2,True,127,129,129,correct
+Instructor,ASTResolving 1->2,True,128,130,130,correct
+Instructor,ASTResolving 1->2,True,130,133,133,correct
+Instructor,ASTResolving 1->2,True,131,134,134,correct
+Instructor,ASTResolving 1->2,True,132,135,135,correct
+Instructor,ASTResolving 1->2,True,133,136,136,correct
+Instructor,ASTResolving 1->2,True,134,137,137,correct
+Instructor,ArrayReference 1->2,True,165,163,163,correct
+Instructor,ArrayReference 1->2,True,166,164,164,correct
+Instructor,ArrayReference 1->2,True,167,165,165,correct
+Instructor,ArrayReference 1->2,True,168,-1,-1,correct
+Instructor,ArrayReference 1->2,True,169,166,166,correct
+Instructor,ArrayReference 1->2,True,170,169,169,correct
+Instructor,ArrayReference 1->2,True,171,-1,-1,correct
+Instructor,ArrayReference 1->2,True,173,172,172,correct
+Instructor,ArrayReference 1->2,True,174,173,173,correct
+Instructor,ArrayReference 1->2,True,175,-1,-1,correct
+Instructor,ArrayReference 1->2,True,176,174,174,correct
+Instructor,ArrayReference 1->2,True,177,167,-1,elimination
+Instructor,BaseTypes 1->2,True,4,4,4,correct
+Instructor,BaseTypes 1->2,True,5,5,5,correct
+Instructor,BaseTypes 1->2,True,6,6,6,correct
+Instructor,BaseTypes 1->2,True,7,7,7,correct
+Instructor,BaseTypes 1->2,True,8,8,8,correct
+Instructor,BaseTypes 1->2,True,9,9,9,correct
+Instructor,BaseTypes 1->2,True,10,10,10,correct
+Instructor,BaseTypes 1->2,True,11,11,11,correct
+Instructor,BaseTypes 1->2,True,12,12,12,correct
+Instructor,BaseTypes 1->2,True,13,13,13,correct
+Instructor,BaseTypes 1->3,True,4,9,9,correct
+Instructor,BaseTypes 1->3,True,5,10,10,correct
+Instructor,BaseTypes 1->3,True,6,11,11,correct
+Instructor,BaseTypes 1->3,True,7,12,12,correct
+Instructor,BaseTypes 1->3,True,8,13,13,correct
+Instructor,BaseTypes 1->3,True,9,14,14,correct
+Instructor,BaseTypes 1->3,True,10,15,15,correct
+Instructor,BaseTypes 1->3,True,11,16,16,correct
+Instructor,BaseTypes 1->3,True,12,17,17,correct
+Instructor,BaseTypes 1->3,True,13,18,18,correct
+Instructor,BaseTypes 1->4,True,4,9,9,correct
+Instructor,BaseTypes 1->4,True,5,10,10,correct
+Instructor,BaseTypes 1->4,True,6,11,11,correct
+Instructor,BaseTypes 1->4,True,7,12,12,correct
+Instructor,BaseTypes 1->4,True,8,13,13,correct
+Instructor,BaseTypes 1->4,True,9,14,14,correct
+Instructor,BaseTypes 1->4,True,10,15,15,correct
+Instructor,BaseTypes 1->4,True,11,16,16,correct
+Instructor,BaseTypes 1->4,True,12,17,17,correct
+Instructor,BaseTypes 1->4,True,13,18,18,correct
+Instructor,BaseTypes 1->5,True,4,9,9,correct
+Instructor,BaseTypes 1->5,True,5,10,10,correct
+Instructor,BaseTypes 1->5,True,6,11,11,correct
+Instructor,BaseTypes 1->5,True,7,12,12,correct
+Instructor,BaseTypes 1->5,True,8,13,13,correct
+Instructor,BaseTypes 1->5,True,9,14,14,correct
+Instructor,BaseTypes 1->5,True,10,15,15,correct
+Instructor,BaseTypes 1->5,True,11,16,16,correct
+Instructor,BaseTypes 1->5,True,12,17,17,correct
+Instructor,BaseTypes 1->5,True,13,18,18,correct
+Instructor,BaseTypes 1->6,True,4,9,9,correct
+Instructor,BaseTypes 1->6,True,5,10,10,correct
+Instructor,BaseTypes 1->6,True,6,11,11,correct
+Instructor,BaseTypes 1->6,True,7,12,12,correct
+Instructor,BaseTypes 1->6,True,8,13,13,correct
+Instructor,BaseTypes 1->6,True,9,14,14,correct
+Instructor,BaseTypes 1->6,True,10,15,15,correct
+Instructor,BaseTypes 1->6,True,11,16,16,correct
+Instructor,BaseTypes 1->6,True,12,17,17,correct
+Instructor,BaseTypes 1->6,True,13,18,18,correct
+Instructor,BaseTypes 1->7,True,4,9,9,correct
+Instructor,BaseTypes 1->7,True,5,10,10,correct
+Instructor,BaseTypes 1->7,True,6,11,11,correct
+Instructor,BaseTypes 1->7,True,7,12,12,correct
+Instructor,BaseTypes 1->7,True,8,13,13,correct
+Instructor,BaseTypes 1->7,True,9,14,14,correct
+Instructor,BaseTypes 1->7,True,10,15,15,correct
+Instructor,BaseTypes 1->7,True,11,16,16,correct
+Instructor,BaseTypes 1->7,True,12,17,17,correct
+Instructor,BaseTypes 1->7,True,13,18,18,correct
+Instructor,BuildPathsPropertyPage 1->2,True,49,56,56,correct
+Instructor,BuildPathsPropertyPage 1->2,True,51,-1,-1,correct
+Instructor,BuildPathsPropertyPage 1->2,True,52,-1,-1,correct
+Instructor,BuildPathsPropertyPage 1->2,True,53,58,58,correct
+Instructor,BuildPathsPropertyPage 1->2,True,54,61,61,correct
+Instructor,BuildPathsPropertyPage 1->2,True,55,62,62,correct
+Instructor,BuildPathsPropertyPage 1->2,True,56,59,-1,elimination
+Instructor,BuildPathsPropertyPage 1->2,True,57,60,-1,elimination
+Instructor,BuildPathsPropertyPage 1->2,True,58,63,63,correct
+Instructor,BuildPathsPropertyPage 1->2,True,59,64,64,correct
+Instructor,BuildPathsPropertyPage 1->2,True,61,-1,-1,correct
+Instructor,BuildPathsPropertyPage 1->2,True,63,-1,53,spurious
+Instructor,BuildPathsPropertyPage 1->2,True,64,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,145,170,170,correct
+Instructor,CPListLabelProvider 1->2,True,146,171,171,correct
+Instructor,CPListLabelProvider 1->2,True,147,138,138,correct
+Instructor,CPListLabelProvider 1->2,True,148,139,139,correct
+Instructor,CPListLabelProvider 1->2,True,149,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,150,140,140,correct
+Instructor,CPListLabelProvider 1->2,True,151,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,152,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,153,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,154,141,141,correct
+Instructor,CPListLabelProvider 1->2,True,155,-1,-1,correct
+Instructor,CPListLabelProvider 1->2,True,156,142,142,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,197,186,186,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,199,192,188,change
+Instructor,CompilationUnitDocumentProvider 1->2,True,200,193,193,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,201,194,194,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,202,195,195,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,205,198,198,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,206,-1,199,spurious
+Instructor,CompilationUnitDocumentProvider 1->2,True,207,200,200,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,208,201,201,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,209,202,202,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,210,-1,-1,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,211,-1,-1,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,213,204,204,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,214,205,205,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,215,206,206,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,217,211,211,correct
+Instructor,CompilationUnitDocumentProvider 1->2,True,218,212,212,correct
+Instructor,DeltaProcessor 1->2,True,2016,2080,2080,correct
+Instructor,DeltaProcessor 1->2,True,2017,2081,2081,correct
+Instructor,DeltaProcessor 1->2,True,2018,2082,2082,correct
+Instructor,DeltaProcessor 1->2,True,2019,-1,2083,spurious
+Instructor,DeltaProcessor 1->2,True,2021,2084,2084,correct
+Instructor,DeltaProcessor 1->2,True,2022,-1,-1,correct
+Instructor,DeltaProcessor 1->2,True,2023,-1,-1,correct
+Instructor,DeltaProcessor 1->2,True,2024,2085,2085,correct
+Instructor,DeltaProcessor 1->2,True,2025,2086,2086,correct
+Instructor,DeltaProcessor 1->2,True,2026,2087,2087,correct
+Instructor,DeltaProcessor 1->2,True,2027,2088,2088,correct
+Instructor,DeltaProcessor 1->2,True,2028,-1,2089,spurious
+Instructor,DialogCustomize 1->2,True,869,1091,1091,correct
+Instructor,DialogCustomize 1->2,True,870,1092,1092,correct
+Instructor,DialogCustomize 1->2,True,872,1094,1094,correct
+Instructor,DialogCustomize 1->2,True,873,1095,1095,correct
+Instructor,DialogCustomize 1->2,True,874,1096,1096,correct
+Instructor,DialogCustomize 1->2,True,876,1098,1098,correct
+Instructor,DialogCustomize 1->2,True,877,1099,1099,correct
+Instructor,DialogCustomize 1->2,True,878,1100,1100,correct
+Instructor,DirectoryDialog 1->2,True,161,161,161,correct
+Instructor,DirectoryDialog 1->2,True,162,163,163,correct
+Instructor,DirectoryDialog 1->2,True,163,164,164,correct
+Instructor,DoubleCache 1->2,False,107,102,-1,elimination
+Instructor,DoubleCache 1->2,False,108,102,-1,elimination
+Instructor,DoubleCache 1->2,False,109,102,-1,elimination
+Instructor,DoubleCache 1->2,False,110,102,102,correct
+Instructor,DoubleCache 1->2,False,111,102,-1,elimination
+Instructor,DoubleCache 1->2,False,112,102,-1,elimination
+Instructor,DoubleCache 1->2,False,113,103,-1,elimination
+Instructor,DoubleCache 1->2,False,114,103,-1,elimination
+Instructor,DoubleCache 1->2,False,115,103,-1,elimination
+Instructor,DoubleCache 1->2,False,116,103,103,correct
+Instructor,DoubleCache 1->2,False,117,103,-1,elimination
+Instructor,DoubleCache 1->2,False,118,103,-1,elimination
+Instructor,FontData 1->2,True,95,91,-1,elimination
+Instructor,FontData 1->2,True,96,93,98,change
+Instructor,FontData 1->2,True,97,95,100,change
+Instructor,FontData 1->2,True,98,96,101,change
+Instructor,FontData 1->2,True,99,103,103,correct
+Instructor,FontData 1->2,True,100,104,104,correct
+Instructor,FontData 1->2,True,101,105,105,correct
+Instructor,FontData 1->2,True,102,106,106,correct
+Instructor,FontData 1->2,True,104,110,110,correct
+Instructor,FontData 1->2,True,105,113,113,correct
+Instructor,FontData 1->2,True,106,114,114,correct
+Instructor,FontData 1->2,True,107,115,115,correct
+Instructor,FontData 1->2,True,108,116,116,correct
+Instructor,FontData 1->2,True,113,122,122,correct
+Instructor,GC 1->2,True,2184,-1,-1,correct
+Instructor,GC 1->2,True,2186,2148,2148,correct
+Instructor,GC 1->2,True,2187,2149,2149,correct
+Instructor,GC 1->2,True,2188,-1,2151,spurious
+Instructor,GC 1->2,True,2190,2153,2153,correct
+Instructor,GC 1->2,True,2191,2154,2154,correct
+Instructor,GC 1->2,True,2193,2156,2156,correct
+Instructor,GC 1->2,True,2194,2157,2157,correct
+Instructor,GC 1->2,True,2195,2158,2158,correct
+Instructor,GC 1->2,True,2196,2159,2159,correct
+Instructor,GC 1->2,True,2198,2161,2161,correct
+Instructor,GC 1->2,True,2199,2162,2162,correct
+Instructor,GC 1->2,True,2201,2163,2163,correct
+Instructor,GC2 1->2,True,1739,1749,-1,elimination
+Instructor,GC2 1->2,True,1740,1750,-1,elimination
+Instructor,GC2 1->2,True,1741,1751,-1,elimination
+Instructor,GC2 1->2,True,1744,1752,1752,correct
+Instructor,GC2 1->2,True,1745,1756,1756,correct
+Instructor,GC2 1->2,True,1746,1757,1757,correct
+Instructor,GC2 1->2,True,1747,-1,-1,correct
+Instructor,GC2 1->2,True,1748,1758,1758,correct
+Instructor,GC2 1->2,True,1749,1759,1759,correct
+Instructor,GC2 1->2,True,1750,1760,1760,correct
+Instructor,GC2 1->2,True,1751,1761,1761,correct
+Instructor,JavaCodeScanner 1->2,True,85,83,83,correct
+Instructor,JavaCodeScanner 1->2,True,88,-1,-1,correct
+Instructor,JavaCodeScanner 1->2,True,91,87,87,correct
+Instructor,JavaCodeScanner 1->2,True,92,88,88,correct
+Instructor,JavaCodeScanner 1->2,True,95,92,92,correct
+Instructor,JavaCodeScanner 1->2,True,98,97,97,correct
+Instructor,JavaCodeScanner 1->2,True,99,100,100,correct
+Instructor,JavaCodeScanner 1->2,True,100,101,101,correct
+Instructor,JavaCodeScanner 1->2,True,101,104,104,correct
+Instructor,JavaCodeScanner 1->2,True,102,105,105,correct
+Instructor,JavaCodeScanner 1->2,True,103,106,106,correct
+Instructor,JavaCodeScanner 1->2,True,104,107,107,correct
+Instructor,JavaCodeScanner 1->2,True,105,109,109,correct
+Instructor,JavaModelManager 1->2,True,433,433,433,correct
+Instructor,JavaModelManager 1->2,True,434,434,434,correct
+Instructor,JavaModelManager 1->2,True,435,435,435,correct
+Instructor,JavaModelManager 1->2,True,436,436,436,correct
+Instructor,JavaModelManager 1->2,True,437,437,437,correct
+Instructor,JavaModelManager 1->2,True,438,438,438,correct
+Instructor,JavaPerspectiveFactory 1->2,True,40,42,42,correct
+Instructor,JavaPerspectiveFactory 1->2,True,41,43,43,correct
+Instructor,JavaPerspectiveFactory 1->2,True,44,46,46,correct
+Instructor,JavaPerspectiveFactory 1->2,True,47,49,49,correct
+Instructor,JavaPerspectiveFactory 1->2,True,48,50,50,correct
+Instructor,JavaPerspectiveFactory 1->2,True,51,53,53,correct
+Instructor,JavaPerspectiveFactory 1->2,True,52,54,54,correct
+Instructor,JavaPerspectiveFactory 1->2,True,53,55,55,correct
+Instructor,PluginSearchScope 1->2,True,69,63,63,correct
+Instructor,PluginSearchScope 1->2,True,70,-1,-1,correct
+Instructor,PluginSearchScope 1->2,True,71,-1,-1,correct
+Instructor,PluginSearchScope 1->2,True,72,-1,-1,correct
+Instructor,PluginSearchScope 1->2,True,73,65,-1,elimination
+Instructor,PluginSearchScope 1->2,True,74,65,-1,elimination
+Instructor,PluginSearchScope 1->2,True,75,-1,-1,correct
+Instructor,PluginSearchScope 1->2,True,76,66,66,correct
+Instructor,RefreshLocal 1->2,True,90,62,62,correct
+Instructor,RefreshLocal 1->2,True,91,63,63,correct
+Instructor,RefreshLocal 1->2,True,92,64,65,change
+Instructor,RefreshLocal 1->2,True,93,66,66,correct
+Instructor,RefreshLocal 1->2,True,94,67,68,change
+Instructor,RefreshLocal 1->2,True,95,69,69,correct
+Instructor,ResourceCompareInput 1->2,True,77,134,134,correct
+Instructor,ResourceCompareInput 1->2,True,78,135,135,correct
+Instructor,ResourceCompareInput 1->2,True,79,136,136,correct
+Instructor,ResourceCompareInput 1->2,True,81,138,138,correct
+Instructor,ResourceCompareInput 1->2,True,82,139,139,correct
+Instructor,ResourceCompareInput 1->2,True,83,149,140,change
+Instructor,ResourceCompareInput 1->2,True,85,142,142,correct
+Instructor,ResourceCompareInput 1->2,True,86,143,143,correct
+Instructor,ResourceCompareInput 1->2,True,87,144,144,correct
+Instructor,ResourceCompareInput 1->2,True,88,-1,-1,correct
+Instructor,ResourceCompareInput 1->2,True,89,-1,-1,correct
+Instructor,ResourceCompareInput 1->2,True,90,145,145,correct
+Instructor,ResourceCompareInput 1->2,True,91,146,146,correct
+Instructor,ResourceCompareInput 1->2,True,92,147,147,correct
+Instructor,ResourceCompareInput 1->2,True,93,148,148,correct
+Instructor,ResourceInfo 1->2,True,287,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,288,288,288,correct
+Instructor,ResourceInfo 1->2,True,289,289,289,correct
+Instructor,ResourceInfo 1->2,True,290,290,290,correct
+Instructor,ResourceInfo 1->2,True,291,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,292,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,294,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,295,293,293,correct
+Instructor,ResourceInfo 1->2,True,296,294,294,correct
+Instructor,ResourceInfo 1->2,True,297,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,298,-1,-1,correct
+Instructor,ResourceInfo 1->2,True,299,295,295,correct
+Instructor,ResourceInfo 1->2,True,300,-1,-1,correct
+Instructor,SaveManager 1->2,True,213,159,159,correct
+Instructor,SaveManager 1->2,True,214,160,160,correct
+Instructor,SaveManager 1->2,True,215,161,161,correct
+Instructor,SaveManager 1->2,True,216,-1,-1,correct
+Instructor,SaveManager 1->2,True,217,-1,-1,correct
+Instructor,SaveManager 1->2,True,218,163,163,correct
+Instructor,TabFolder 1->2,True,242,-1,240,spurious
+Instructor,TabFolder 1->2,True,243,243,243,correct
+Instructor,TabFolder 1->2,True,244,244,203,change
+Instructor,TabFolder 1->2,True,245,-1,-1,correct
+Instructor,TabFolder 1->2,True,246,244,-1,elimination
+Instructor,TabFolder 1->2,True,248,242,242,correct
+Instructor,TabFolder 1->2,True,249,245,245,correct
+Instructor,TabFolder 1->2,True,250,-1,246,spurious
+Instructor,TabFolder 1->2,True,251,246,-1,elimination
+Instructor,TabFolder 1->2,True,252,247,247,correct
+Instructor,TabFolder 1->2,True,253,-1,-1,correct
+Instructor,TabFolder 1->2,True,254,248,248,correct
+Instructor,asdf 1->2,True,1,1,1,correct
+Instructor,asdf 1->2,True,2,2,2,correct
+Instructor,asdf 1->2,True,3,3,3,correct
+Instructor,asdf 1->2,True,5,5,5,correct
+Instructor,asdf 1->2,True,7,-1,-1,correct
+Instructor,asdf 1->2,True,9,-1,7,spurious
