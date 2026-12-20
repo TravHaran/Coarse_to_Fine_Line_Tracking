@@ -604,6 +604,138 @@ class CoarseToFineEngine:
 
         return recovered
 
+    def generate_context_candidates(
+        self,
+        old_line: int,
+        accepted: dict[int, int],
+        reserved: set[int],
+        num_new_lines: int,
+        radius: int = 2
+    ) -> Counter:
+
+        candidates = Counter()
+
+        for offset in range(-radius, radius + 1):
+
+            if offset == 0:
+                continue
+
+            neighbor = old_line + offset
+
+            # Only use previously accepted anchors
+            if neighbor not in accepted:
+                continue
+
+            mapped_neighbor = accepted[neighbor]
+
+            # Calculate the anchor's displacement
+            displacement = mapped_neighbor - neighbor
+
+            # Project the unresolved line
+            candidate = old_line + displacement
+
+            # Check destination boundaries
+            if candidate < 1 or candidate > num_new_lines:
+                continue
+
+            # Preserve existing mappings
+            if candidate in reserved:
+                continue
+
+            candidates[candidate] += 1
+
+        return candidates
+
+    def recover_modified_lines(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int],
+        minimum_similarity: float = 0.60,
+        minimum_margin: float = 0.10
+    ) -> dict[int, int]:
+
+        reserved = set(accepted.values())
+
+        proposed = {}
+
+        for old_line in uncertain:
+
+            old_content = old_lines[old_line - 1]
+
+            if not old_content.strip():
+                continue
+
+            # Generate candidates using neighboring anchors
+            candidates = self.generate_context_candidates(
+                old_line,
+                accepted,
+                reserved,
+                len(new_lines)
+            )
+
+            if not candidates:
+                continue
+
+            scores = []
+
+            for candidate in candidates:
+
+                new_content = new_lines[candidate - 1]
+
+                if not new_content.strip():
+                    continue
+
+                similarity = self.combined_similarity(
+                    old_content,
+                    new_content
+                )
+
+                scores.append((candidate, similarity))
+
+            if not scores:
+                continue
+
+            # Rank candidates by content similarity
+            scores.sort(
+                key=lambda item: item[1],
+                reverse=True
+            )
+
+            best_line, best_score = scores[0]
+
+            # Leave identical content for duplicate recovery
+            if old_content == new_lines[best_line - 1]:
+                continue
+
+            # Require sufficient content similarity
+            if best_score < minimum_similarity:
+                continue
+
+            # Reject ambiguous matches
+            if len(scores) > 1:
+
+                second_score = scores[1][1]
+
+                if best_score - second_score < minimum_margin:
+                    continue
+
+            proposed[old_line] = best_line
+
+        # Preserve one-to-one correspondence
+        destination_counts = Counter(proposed.values())
+
+        recovered = {
+            old_line: new_line
+            for old_line, new_line in proposed.items()
+            if destination_counts[new_line] == 1
+        }
+
+        return recovered
+
+
+
     def diff(
         self,
         old_lines: list[str],
@@ -692,7 +824,20 @@ class CoarseToFineEngine:
             accepted.update(ties)
             uncertain.difference_update(ties.keys())
 
-        # Stage 7: Determine unmatched lines
+        # Stage 7: Context-guided modified-line recovery
+        if uncertain:
+
+            modified = self.recover_modified_lines(
+                old_lines,
+                new_lines,
+                accepted,
+                uncertain
+            )
+
+            accepted.update(modified)
+            uncertain.difference_update(modified.keys())
+
+        # Stage 8: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
