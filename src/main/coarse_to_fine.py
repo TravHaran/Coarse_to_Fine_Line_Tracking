@@ -1,4 +1,7 @@
 from .line_judges import line_judges
+from .token_judges import token_judges
+from .voting import aggregate_votes
+from .diff_engine import DiffResult, validate_result
 from collections import Counter, defaultdict
 
 
@@ -6,6 +9,22 @@ class CoarseToFineEngine:
 
     def __init__(self):
         self.line_judges = line_judges()
+        self.token_judges = token_judges()
+    
+    def collect_token_predictions(
+        self,
+        old_lines: list[str],
+        new_lines: list[str]
+    ) -> dict[str, dict[int, int]]:
+
+        predictions = {}
+
+        for judge in self.token_judges:
+            predictions[judge.name] = judge.predict(
+                old_lines, new_lines
+            )
+
+        return predictions
     
     def collect_line_predictions(
         self,
@@ -121,3 +140,281 @@ class CoarseToFineEngine:
                 uncertain.add(old_line)
 
         return accepted, uncertain
+    
+    def refine_uncertain(
+        self,
+        accepted: dict[int, int],
+        uncertain: set[int],
+        line_predictions: dict[str, dict[int, int]],
+        token_predictions: dict[str, dict[int, int]]
+    ) -> dict[int, int]:
+
+        all_predictions = {
+            **line_predictions,
+            **token_predictions
+        }
+
+        filtered_predictions = {}
+
+        for judge_name, mapping in all_predictions.items():
+
+            filtered_predictions[judge_name] = {
+                old_line: new_line
+                for old_line, new_line in mapping.items()
+                if old_line in uncertain
+            }
+
+        voting_result = aggregate_votes(
+            filtered_predictions,
+            threshold=5
+        )
+
+        reserved = set(accepted.values())
+
+        refined = {
+            old_line: new_line
+            for old_line, new_line
+            in voting_result.mapping.items()
+            if new_line not in reserved
+        }
+
+        return refined
+    
+    def recover_exact_matches(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int]
+    ) -> dict[int, int]:
+
+        old_frequency = Counter(old_lines)
+        new_frequency = Counter(new_lines)
+
+        reserved = set(accepted.values())
+
+        # Index unique, unclaimed new lines
+        new_index = {
+            content: line_number
+            for line_number, content in enumerate(new_lines, 1)
+            if content.strip()
+            and new_frequency[content] == 1
+            and line_number not in reserved
+        }
+
+        recovered = {}
+
+        for old_line in uncertain:
+
+            content = old_lines[old_line - 1]
+
+            if old_frequency[content] != 1:
+                continue
+
+            if content in new_index:
+                recovered[old_line] = new_index[content]
+
+        return recovered
+    
+    
+    def context_score(
+        self,
+        old_line: int,
+        new_line: int,
+        accepted: dict[int, int]
+    ) -> int:
+
+        score = 0
+
+        for offset in [-2, -1, 1, 2]:
+
+            old_neighbor = old_line + offset
+            new_neighbor = new_line + offset
+
+            if accepted.get(old_neighbor) == new_neighbor:
+
+                if abs(offset) == 1:
+                    score += 2
+                else:
+                    score += 1
+
+        return score
+    
+    def generate_duplicate_candidates(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        uncertain: set[int]
+    ) -> dict[tuple[int, int], int]:
+
+        reserved = set(accepted.values())
+        new_index = defaultdict(list)
+
+        # Index all available new lines by content
+        for line_number, content in enumerate(new_lines, 1):
+
+            if line_number not in reserved and content.strip():
+                new_index[content].append(line_number)
+
+        scores = {}
+
+        # Evaluate context for identical candidates
+        for old_line in uncertain:
+
+            content = old_lines[old_line - 1]
+
+            for new_line in new_index.get(content, []):
+
+                score = self.context_score(
+                    old_line,
+                    new_line,
+                    accepted
+                )
+
+                scores[(old_line, new_line)] = score
+
+        return scores
+    
+    def unique_best(
+        self,
+        candidates: list[tuple[int, int]],
+        minimum_score: int = 2
+    ) -> int | None:
+
+        if not candidates:
+            return None
+
+        ranked = sorted(
+            candidates,
+            key=lambda item: item[1],
+            reverse=True
+        )
+
+        best_line, best_score = ranked[0]
+
+        if best_score < minimum_score:
+            return None
+
+        if len(ranked) > 1:
+            if ranked[1][1] == best_score:
+                return None
+
+        return best_line
+    
+    def mutual_best_matches(
+        self,
+        scores: dict[tuple[int, int], int]
+    ) -> dict[int, int]:
+
+        forward = defaultdict(list)
+        reverse = defaultdict(list)
+
+        for (old_line, new_line), score in scores.items():
+
+            forward[old_line].append((new_line, score))
+            reverse[new_line].append((old_line, score))
+
+        best_new = {
+            old_line: self.unique_best(candidates)
+            for old_line, candidates in forward.items()
+        }
+
+        best_old = {
+            new_line: self.unique_best(candidates)
+            for new_line, candidates in reverse.items()
+        }
+
+        recovered = {}
+
+        for old_line, new_line in best_new.items():
+
+            if new_line is None:
+                continue
+
+            if best_old.get(new_line) == old_line:
+                recovered[old_line] = new_line
+
+        return recovered
+    
+    def diff(
+        self,
+        old_lines: list[str],
+        new_lines: list[str]
+    ) -> DiffResult:
+
+        # Stage 1: Line-level analysis
+        line_predictions = self.collect_line_predictions(
+            old_lines, new_lines
+        )
+
+        accepted, uncertain = self.confidence_gate(
+            old_lines, new_lines, line_predictions
+        )
+        
+        # unique exact match recover
+        recovered = self.recover_exact_matches(
+            old_lines,
+            new_lines,
+            accepted,
+            uncertain
+        )
+
+        accepted.update(recovered)
+        uncertain.difference_update(recovered.keys())
+        
+        # Context-based duplicate recovery
+        scores = self.generate_duplicate_candidates(
+            old_lines,
+            new_lines,
+            accepted,
+            uncertain
+        )
+
+        duplicates = self.mutual_best_matches(scores)
+
+        accepted.update(duplicates)
+        uncertain.difference_update(duplicates.keys())
+
+        # Stage 2: Token-level refinement
+        if uncertain:
+
+            token_predictions = self.collect_token_predictions(
+                old_lines, new_lines
+            )
+
+            refined = self.refine_uncertain(
+                accepted,
+                uncertain,
+                line_predictions,
+                token_predictions
+            )
+
+            accepted.update(refined)
+
+        # Determine unmatched lines
+        matched_new = set(accepted.values())
+
+        unmatched_old = [
+            line
+            for line in range(1, len(old_lines) + 1)
+            if line not in accepted
+        ]
+
+        unmatched_new = [
+            line
+            for line in range(1, len(new_lines) + 1)
+            if line not in matched_new
+        ]
+
+        result = (
+            accepted,
+            unmatched_old,
+            unmatched_new
+        )
+
+        validate_result(
+            result, len(old_lines), len(new_lines)
+        )
+
+        return result
