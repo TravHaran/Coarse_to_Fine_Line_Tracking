@@ -911,6 +911,111 @@ class CoarseToFineEngine:
 
         return recovered
 
+    def recover_consolidated_lines(
+        self,
+        old_lines: list[str],
+        new_lines: list[str],
+        accepted: dict[int, int],
+        minimum_tokens: int = 6
+    ) -> dict[int, int]:
+
+        # Tokenize original and modified lines
+        old_tokens = [
+            tokenize_line(line)
+            for line in old_lines
+        ]
+
+        new_tokens = [
+            tuple(tokenize_line(line))
+            for line in new_lines
+        ]
+
+        # Count destination token sequence frequencies
+        frequencies = Counter(new_tokens)
+
+        proposals = {}
+
+        for anchor, destination in accepted.items():
+
+            target = new_tokens[destination - 1]
+
+            # Require sufficient identifying information
+            if len(target) < minimum_tokens:
+                continue
+
+            # Reject duplicate destination expressions
+            if frequencies[target] != 1:
+                continue
+
+            matches = []
+
+            # Search backwards for possible block starts
+            for start in range(anchor, 0, -1):
+
+                if not old_tokens[start - 1]:
+                    break
+
+                if start != anchor and start in accepted:
+                    break
+
+                accumulated = []
+
+                # Expand forward from the proposed start
+                for end in range(start, len(old_lines) + 1):
+
+                    if not old_tokens[end - 1]:
+                        break
+
+                    if end != anchor and end in accepted:
+                        break
+
+                    accumulated.extend(old_tokens[end - 1])
+
+                    # Stop once sufficient tokens are collected
+                    if len(accumulated) >= len(target):
+
+                        if (
+                            end >= anchor
+                            and end > start
+                            and tuple(accumulated) == target
+                        ):
+                            matches.append(range(start, end + 1))
+
+                        break
+
+                # Further backward expansion cannot help
+                if end < anchor:
+                    break
+
+                if end == anchor and len(accumulated) >= len(target):
+                    break
+
+            # Require exactly one matching block
+            if len(matches) == 1:
+                proposals[destination] = matches[0]
+
+        # Detect overlapping proposed blocks
+        claims = Counter(
+            line
+            for block in proposals.values()
+            for line in block
+        )
+
+        recovered = {}
+
+        for destination, block in proposals.items():
+
+            if any(claims[line] > 1 for line in block):
+                continue
+
+            for line in block:
+
+                if line not in accepted:
+                    recovered[line] = destination
+
+        return recovered
+
+
     def diff(
         self,
         old_lines: list[str],
@@ -1053,8 +1158,20 @@ class CoarseToFineEngine:
 
             accepted.update(identifiers)
             uncertain.difference_update(identifiers.keys())
+
+        # Stage 11: Many-to-one consolidation recovery
+        if uncertain:
+
+            consolidated = self.recover_consolidated_lines(
+                old_lines,
+                new_lines,
+                accepted
+            )
+
+            accepted.update(consolidated)
+            uncertain.difference_update(consolidated.keys())
     
-        # Stage 11: Determine unmatched lines
+        # Stage 12: Determine unmatched lines
         matched_new = set(accepted.values())
 
         unmatched_old = [
@@ -1076,7 +1193,12 @@ class CoarseToFineEngine:
         )
 
         validate_result(
-            result, len(old_lines), len(new_lines)
+            result,
+            len(old_lines),
+            len(new_lines),
+            allow_consolidation=True,
+            old_lines=old_lines,
+            new_lines=new_lines
         )
 
         return result

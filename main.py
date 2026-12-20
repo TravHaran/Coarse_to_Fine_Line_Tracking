@@ -1,164 +1,150 @@
-from src.main.coarse_to_fine import CoarseToFineEngine
+from src.main.diff_engine import validate_result
 
 
 def main():
 
-    engine = CoarseToFineEngine()
-
-    test_cases = [
+    tests = [
         {
-            "name": "Modified and moved statement",
-            "old_lines": [
-                "void increment() {",
-                "count++;",
-                "}"
-            ],
-            "new_lines": [
-                "int limit = 100;",
-                "void increment() {",
-                "count += 1;",
-                "}"
-            ],
-            "accepted": {1: 2},
-            "uncertain": {2, 3},
-            "expected": {2: 3}
+            "name": "Valid one-to-one mapping",
+            "old": ["a", "b"],
+            "new": ["a", "b"],
+            "result": ({1: 1, 2: 2}, [], []),
+            "allow": False,
+            "expected": True
         },
         {
-            "name": "Unrelated replacement",
-            "old_lines": [
-                "void foo() {",
-                "count++;"
+            "name": "Valid multiline consolidation",
+            "old": [
+                "calculate(",
+                "price,",
+                "tax);"
             ],
-            "new_lines": [
-                "void foo() {",
-                "return false;"
+            "new": [
+                "calculate(price, tax);"
             ],
-            "accepted": {1: 1},
-            "uncertain": {2},
-            "expected": {}
+            "result": ({1: 1, 2: 1, 3: 1}, [], []),
+            "allow": True,
+            "expected": True
         },
         {
-            "name": "Identical content left for duplicate recovery",
-            "old_lines": [
-                "void foo() {",
-                "}"
+            "name": "Consolidation disabled",
+            "old": [
+                "calculate(",
+                "price,",
+                "tax);"
             ],
-            "new_lines": [
-                "void foo() {",
-                "}"
+            "new": [
+                "calculate(price, tax);"
             ],
-            "accepted": {1: 1},
-            "uncertain": {2},
-            "expected": {}
+            "result": ({1: 1, 2: 1, 3: 1}, [], []),
+            "allow": False,
+            "expected": False
         },
         {
-            "name": "No supporting anchors",
-            "old_lines": [
-                "count++;"
-            ],
-            "new_lines": [
-                "count += 1;"
-            ],
-            "accepted": {},
-            "uncertain": {1},
-            "expected": {}
+            "name": "Unrelated lines sharing destination",
+            "old": ["x++;", "y++;"],
+            "new": ["x++;"],
+            "result": ({1: 1, 2: 1}, [], []),
+            "allow": True,
+            "expected": False
         },
         {
-            "name": "Modified variable assignment",
-            "old_lines": [
-                "void foo() {",
-                "int total = 10;"
-            ],
-            "new_lines": [
-                "void foo() {",
-                "int total = 20;"
-            ],
-            "accepted": {1: 1},
-            "uncertain": {2},
-            "expected": {2: 2}
+            "name": "Non-contiguous consolidation",
+            "old": ["foo(", "x++;", "a);"],
+            "new": ["foo(a);"],
+            "result": ({1: 1, 3: 1}, [2], []),
+            "allow": True,
+            "expected": False
         },
         {
-            "name": "Reserved destination",
-            "old_lines": [
-                "void foo() {",
-                "count++;",
-                "count += 1;"
-            ],
-            "new_lines": [
-                "void foo() {",
-                "count += 1;"
-            ],
-            "accepted": {1: 1, 3: 2},
-            "uncertain": {2},
-            "expected": {}
+            "name": "Invalid destination",
+            "old": ["x++;"],
+            "new": ["x++;"],
+            "result": ({1: 2}, [], [1]),
+            "allow": True,
+            "expected": False
         },
         {
-            "name": "Empty source content",
-            "old_lines": [
-                "void foo() {",
-                ""
-            ],
-            "new_lines": [
-                "void foo() {",
-                "count++;"
-            ],
-            "accepted": {1: 1},
-            "uncertain": {2},
-            "expected": {}
+            "name": "Missing original line",
+            "old": ["a", "b"],
+            "new": ["a"],
+            "result": ({1: 1}, [], []),
+            "allow": True,
+            "expected": False
         },
         {
-            "name": "Deleted conditional statement",
-            "old_lines": [
-                "for (int i = 2; i < cost.size(); i++){",
-                "if(dp[i-2] <= dp[i-1]){"
-            ],
-            "new_lines": [
-                "for (int i = 2; i < cost.size(); i++){",
-                "dp.push_back(min(dp[i - 1], dp[i - 2]) + cost[i]);"
-            ],
-            "accepted": {1: 1},
-            "uncertain": {2},
-            "expected": {}
+            "name": "Valid deletion",
+            "old": ["a", "b"],
+            "new": ["a"],
+            "result": ({1: 1}, [2], []),
+            "allow": True,
+            "expected": True
+        },
+        {
+            "name": "Matched and unmatched overlap",
+            "old": ["a"],
+            "new": ["a"],
+            "result": ({1: 1}, [1], []),
+            "allow": True,
+            "expected": False
+        },
+        {
+            "name": "Empty files",
+            "old": [],
+            "new": [],
+            "result": ({}, [], []),
+            "allow": True,
+            "expected": True
         }
     ]
 
     passed = 0
-    failed = 0
 
     print("=" * 60)
-    print("MODIFIED-LINE RECOVERY TESTS")
+    print("CONSOLIDATION VALIDATION TESTS")
     print("=" * 60)
 
-    for index, test in enumerate(test_cases, 1):
-
-        result = engine.recover_modified_lines(
-            test["old_lines"],
-            test["new_lines"],
-            test["accepted"],
-            test["uncertain"]
-        )
+    for index, test in enumerate(tests, 1):
 
         print(f"\nTEST {index}: {test['name']}")
-        print(f"Expected: {test['expected']}")
-        print(f"Actual:   {result}")
 
-        if result == test["expected"]:
+        try:
+
+            validate_result(
+                test["result"],
+                len(test["old"]),
+                len(test["new"]),
+                allow_consolidation=test["allow"],
+                old_lines=test["old"],
+                new_lines=test["new"]
+            )
+
+            valid = True
+
+        except ValueError as error:
+
+            valid = False
+            print(f"Validation message: {error}")
+
+        print(f"Expected validity: {test['expected']}")
+        print(f"Actual validity: {valid}")
+
+        if valid == test["expected"]:
             print("Result: PASS")
             passed += 1
         else:
             print("Result: FAIL")
-            failed += 1
 
         print("-" * 60)
 
     print("\nTEST SUMMARY")
     print("=" * 60)
-    print(f"Total tests: {len(test_cases)}")
+    print(f"Total tests: {len(tests)}")
     print(f"Passed: {passed}")
-    print(f"Failed: {failed}")
-    print(f"Success rate: {passed / len(test_cases) * 100:.2f}%")
+    print(f"Failed: {len(tests) - passed}")
+    print(f"Success rate: {passed / len(tests) * 100:.2f}%")
 
-    if failed == 0:
+    if passed == len(tests):
         print("\nAll tests passed!")
     else:
         raise SystemExit(1)

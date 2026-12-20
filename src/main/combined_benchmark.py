@@ -39,7 +39,16 @@ def score_pair(engine, pair):
     old = normalize_file(str(pair.old_file))
     new = normalize_file(str(pair.new_file))
     result = engine.diff(old, new)
-    validate_result(result, len(old), len(new))
+    validate_result(
+        result,
+        len(old),
+        len(new),
+        allow_consolidation=isinstance(
+            engine, CoarseToFineEngine
+        ),
+        old_lines=old,
+        new_lines=new
+    )
     mapping, _, _ = result
     seen = set()
     for source, expected in pair.ground_truth:
