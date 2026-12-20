@@ -29,7 +29,7 @@ Old file line    New file line
 Both `python3 main.py` and `python3 -m src.main.main` run **coarse-to-fine (V11)**.
 No model, training step or third-party Python package is required.
 
-## How V11 works
+## How it works
 
 Start with [CoarseToFineEngine.diff](src/main/coarse_to_fine.py). Each pass
 returns additional matches. Later passes use the accepted pairs as anchors.
