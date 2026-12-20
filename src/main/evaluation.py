@@ -8,7 +8,7 @@ from time import perf_counter
 from typing import Iterable
 
 from .dataset_loader import DatasetPair, GroundTruthMapping
-from .diff_engine import DiffEngine, DiffResult, validate_result
+from .diff_engine import DiffEngine, DiffResult, validate_engine_result
 from .normalize import normalize_file
 
 
@@ -49,19 +49,6 @@ class EvaluationResult:
     errors: tuple[MappingError, ...] = ()
 
 
-def _mapping_for_old(
-    old_line: int,
-    mapping: dict[int, int],
-    unmatched_old: set[int],
-    mode: EvaluationMode,
-) -> int:
-    if old_line in mapping:
-        return mapping[old_line]
-    if mode is EvaluationMode.STANDALONE and old_line in unmatched_old:
-        return -1
-    return -1
-
-
 def evaluate_pair(
     engine: DiffEngine,
     pair: DatasetPair,
@@ -81,7 +68,7 @@ def evaluate_pair(
     started = perf_counter()
     result: DiffResult = engine.diff(old_lines, new_lines)
     elapsed = perf_counter() - started
-    validate_result(result, len(old_lines), len(new_lines))
+    validate_engine_result(engine, result, old_lines, new_lines)
     mapping, unmatched_old_list, unmatched_new_list = result
     unmatched_old = set(unmatched_old_list)
     unmatched_new = set(unmatched_new_list)
@@ -101,7 +88,9 @@ def evaluate_pair(
     missing_pairs = scored_expected - predicted
     denominator = len(scored_expected)
     accuracy = len(correct_pairs) / denominator if denominator else 1.0
-    precision = len(correct_pairs) / len(predicted) if predicted else (1.0 if not scored_expected else 0.0)
+    precision = (
+        len(correct_pairs) / len(predicted) if predicted else (1.0 if not scored_expected else 0.0)
+    )
     coverage = len(correct_pairs) / denominator if denominator else 1.0
 
     errors: list[MappingError] = []
@@ -122,29 +111,35 @@ def evaluate_pair(
                 else (expected_new_line if (-1, expected_new_line) in predicted else -1)
             )
             predicted_content = new_source[predicted_new_line - 1] if predicted_new_line > 0 else ""
-            errors.append(MappingError(
-                old_line,
-                old_content,
-                expected_new_line,
-                expected_content,
-                predicted_new_line,
-                predicted_content,
-            ))
+            errors.append(
+                MappingError(
+                    old_line,
+                    old_content,
+                    expected_new_line,
+                    expected_content,
+                    predicted_new_line,
+                    predicted_content,
+                )
+            )
 
         for old_line, predicted_new_line in incorrect_pairs:
             if old_line > 0 and old_line in reported_old_lines:
                 continue
-            expected_new_line = next(
-                (new for old, new in pair.ground_truth if old == old_line), -1
-            ) if old_line > 0 else -1
-            errors.append(MappingError(
-                old_line,
-                old_source[old_line - 1] if old_line > 0 else "",
-                expected_new_line,
-                new_source[expected_new_line - 1] if expected_new_line > 0 else "",
-                predicted_new_line,
-                new_source[predicted_new_line - 1] if predicted_new_line > 0 else "",
-            ))
+            expected_new_line = (
+                next((new for old, new in pair.ground_truth if old == old_line), -1)
+                if old_line > 0
+                else -1
+            )
+            errors.append(
+                MappingError(
+                    old_line,
+                    old_source[old_line - 1] if old_line > 0 else "",
+                    expected_new_line,
+                    new_source[expected_new_line - 1] if expected_new_line > 0 else "",
+                    predicted_new_line,
+                    new_source[predicted_new_line - 1] if predicted_new_line > 0 else "",
+                )
+            )
 
     return EvaluationResult(
         name=pair.name,
@@ -172,7 +167,11 @@ def aggregate_results(results: Iterable[EvaluationResult], name: str = "TOTAL") 
     # In partial mode, total_gt may include explicit deletions not scored here.
     scored_total = correct + missing
     accuracy = correct / scored_total if scored_total else 1.0
-    precision = correct / (correct + incorrect) if correct + incorrect else (1.0 if not scored_total else 0.0)
+    precision = (
+        correct / (correct + incorrect)
+        if correct + incorrect
+        else (1.0 if not scored_total else 0.0)
+    )
     coverage = correct / scored_total if scored_total else 1.0
     return EvaluationResult(
         name=name,

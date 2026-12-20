@@ -1,8 +1,8 @@
 """Regression cases for the order and boundaries of the matching passes."""
 
+import unittest
 from collections import Counter
 from pathlib import Path
-import unittest
 from unittest.mock import patch
 
 from src.main.coarse_to_fine import CoarseToFineEngine
@@ -103,3 +103,25 @@ class PipelineTests(unittest.TestCase):
         ]
         self.assertEqual(len(rows), 77)
         self.assertGreaterEqual(sum(status == "correct" for *_, status in rows), 75)
+
+
+class CommandTests(unittest.TestCase):
+    def test_root_command_tracks_counter(self):
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "main.py",
+                "dataset/original/counter_v1.java",
+                "dataset/modified/counter_v2.java",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 13)
+        self.assertEqual(lines[7].split(), ["7", "11"])
+        self.assertEqual(lines[8].split(), ["8", "12"])

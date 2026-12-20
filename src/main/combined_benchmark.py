@@ -1,13 +1,14 @@
 """Run from the repository root: python3 -m src.main.combined_benchmark --detailed"""
+
 import argparse
 import csv
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 from .coarse_to_fine import CoarseToFineEngine
 from .dataset_loader import DatasetPair, load_dataset
-from .diff_engine import validate_result
+from .diff_engine import validate_engine_result
 from .normalize import normalize_file
 
 
@@ -39,16 +40,7 @@ def score_pair(engine, pair):
     old = normalize_file(str(pair.old_file))
     new = normalize_file(str(pair.new_file))
     result = engine.diff(old, new)
-    validate_result(
-        result,
-        len(old),
-        len(new),
-        allow_consolidation=isinstance(
-            engine, CoarseToFineEngine
-        ),
-        old_lines=old,
-        new_lines=new
-    )
+    validate_engine_result(engine, result, old, new)
     mapping, _, _ = result
     seen = set()
     for source, expected in pair.ground_truth:
@@ -76,7 +68,7 @@ def report(name, counts):
     correct = counts["correct"]
     if not total:
         raise ValueError(f"No annotations found for {name}")
-    print(f"{name:<39} {total:5} {correct:7} {total-correct:9} {correct/total:9.2%}")
+    print(f"{name:<39} {total:5} {correct:7} {total - correct:9} {correct / total:9.2%}")
 
 
 def main():
@@ -117,13 +109,17 @@ def main():
     if args.detailed:
         for dataset, name, _, source, expected, predicted, status in rows:
             if status != "correct":
-                print(f"{dataset} / {name}: old {source}, expected {expected}, "
-                      f"predicted {predicted} ({status})")
+                print(
+                    f"{dataset} / {name}: old {source}, expected {expected}, "
+                    f"predicted {predicted} ({status})"
+                )
     if args.csv:
         args.csv.parent.mkdir(parents=True, exist_ok=True)
         with args.csv.open("x", newline="", encoding="utf-8") as stream:
             writer = csv.writer(stream)
-            writer.writerow(["dataset", "case", "checked", "old", "expected", "predicted", "status"])
+            writer.writerow(
+                ["dataset", "case", "checked", "old", "expected", "predicted", "status"]
+            )
             writer.writerows(rows)
         print(f"Saved {args.csv}")
 

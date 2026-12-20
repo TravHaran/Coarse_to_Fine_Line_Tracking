@@ -129,3 +129,17 @@ def validate_result(
         raise ValueError("Every old line must be either matched or unmatched")
     if set(new_values) | set(unmatched_new) != set(range(1, new_line_count + 1)):
         raise ValueError("Every new line must be either matched or unmatched")
+
+
+def validate_engine_result(
+    engine: DiffEngine, result: DiffResult, old: list[str], new: list[str]
+) -> None:
+    """Keep validation strict unless an engine explicitly supports line joins."""
+    validate_result(
+        result,
+        len(old),
+        len(new),
+        allow_consolidation=getattr(engine, "allow_consolidation", False),
+        old_lines=old,
+        new_lines=new,
+    )
