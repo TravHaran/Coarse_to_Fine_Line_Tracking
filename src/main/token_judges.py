@@ -6,35 +6,13 @@ direct reproduction of CodeMapper's word-level processing.
 
 from __future__ import annotations
 
-from collections import Counter
 import math
-import re
+from collections import Counter
 
-from .diff_engine import DiffResult
+from .diff_engine import DiffResult, complete_result
 from .git_diff import DIFF_ALGORITHMS, git_diff
-from .normalize import normalize_line
-
-# Longest common operators are matched before their one-character prefixes.
-_TOKEN_PATTERN = re.compile(
-    r"[A-Za-z_][A-Za-z_0-9]*"
-    r"|(?:\d+(?:\.\d+)?)"
-    r"|(?:>>=|<<=|\*\*=|//=|\.\.\.|->|::|==|!=|<=|>=|&&|\|\||\+\+|--|"
-    r"\+=|-=|\*=|/=|%=|&=|\|=|\^=|<<|>>|\*\*)"
-    r"|[^\s]"
-)
-
-
-def tokenize_line(line: str) -> list[str]:
-    """Normalize and tokenize a source line without language-specific parsing."""
-    return _TOKEN_PATTERN.findall(normalize_line(line))
-
-
-def tokenize_lines(lines: list[str]) -> list[tuple[str, int]]:
-    """Return ``(token, one-based source line)`` pairs in source order."""
-    tokens: list[tuple[str, int]] = []
-    for line_number, line in enumerate(lines, start=1):
-        tokens.extend((token, line_number) for token in tokenize_line(line))
-    return tokens
+from .tokenization import tokenize_line as tokenize_line
+from .tokenization import tokenize_lines as tokenize_lines
 
 
 class GitTokenJudge:
@@ -94,21 +72,25 @@ class GitTokenJudge:
 
         old_best: dict[int, int] = {}
         for old_line in old_token_counts:
-            best = best_candidate([
-                (new_line, score)
-                for (candidate_old, new_line), score in scores.items()
-                if candidate_old == old_line
-            ])
+            best = best_candidate(
+                [
+                    (new_line, score)
+                    for (candidate_old, new_line), score in scores.items()
+                    if candidate_old == old_line
+                ]
+            )
             if best is not None:
                 old_best[old_line] = best
 
         new_best: dict[int, int] = {}
         for new_line in new_token_counts:
-            best = best_candidate([
-                (old_line, score)
-                for (old_line, candidate_new), score in scores.items()
-                if candidate_new == new_line
-            ])
+            best = best_candidate(
+                [
+                    (old_line, score)
+                    for (old_line, candidate_new), score in scores.items()
+                    if candidate_new == new_line
+                ]
+            )
             if best is not None:
                 new_best[new_line] = best
 
@@ -120,13 +102,7 @@ class GitTokenJudge:
 
     def diff(self, old_lines: list[str], new_lines: list[str]) -> DiffResult:
         mapping = self.predict(old_lines, new_lines)
-        matched_old = set(mapping)
-        matched_new = set(mapping.values())
-        return (
-            mapping,
-            [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-            [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-        )
+        return complete_result(mapping, old_lines, new_lines)
 
 
 def token_judges() -> list[GitTokenJudge]:

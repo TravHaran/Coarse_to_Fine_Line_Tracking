@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from difflib import SequenceMatcher
 
-from .diff_engine import DiffResult
+from .diff_engine import DiffResult, complete_result
 from .git_diff import DIFF_ALGORITHMS, git_diff
 from .normalize import normalize_line
 
@@ -40,21 +40,25 @@ def _mutual_best_pairs(
 
     best_new: dict[int, int] = {}
     for old_number in old_numbers:
-        best = unique_best([
-            (new_number, score)
-            for (candidate_old, new_number), score in scores.items()
-            if candidate_old == old_number
-        ])
+        best = unique_best(
+            [
+                (new_number, score)
+                for (candidate_old, new_number), score in scores.items()
+                if candidate_old == old_number
+            ]
+        )
         if best is not None:
             best_new[old_number] = best
 
     best_old: dict[int, int] = {}
     for new_number in new_numbers:
-        best = unique_best([
-            (old_number, score)
-            for (old_number, candidate_new), score in scores.items()
-            if candidate_new == new_number
-        ])
+        best = unique_best(
+            [
+                (old_number, score)
+                for (old_number, candidate_new), score in scores.items()
+                if candidate_new == new_number
+            ]
+        )
         if best is not None:
             best_old[new_number] = best
 
@@ -95,26 +99,24 @@ class GitLineJudge:
         for region in parsed.regions:
             old_remaining = tuple(number for number in region.old_lines if number not in mapping)
             already_used_new = set(mapping.values())
-            new_remaining = tuple(number for number in region.new_lines if number not in already_used_new)
-            mapping.update(_mutual_best_pairs(
-                normalized_old,
-                normalized_new,
-                old_remaining,
-                new_remaining,
-                self.minimum_similarity,
-                self.ambiguity_margin,
-            ))
+            new_remaining = tuple(
+                number for number in region.new_lines if number not in already_used_new
+            )
+            mapping.update(
+                _mutual_best_pairs(
+                    normalized_old,
+                    normalized_new,
+                    old_remaining,
+                    new_remaining,
+                    self.minimum_similarity,
+                    self.ambiguity_margin,
+                )
+            )
         return mapping
 
     def diff(self, old_lines: list[str], new_lines: list[str]) -> DiffResult:
         mapping = self.predict(old_lines, new_lines)
-        matched_old = set(mapping)
-        matched_new = set(mapping.values())
-        return (
-            mapping,
-            [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-            [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-        )
+        return complete_result(mapping, old_lines, new_lines)
 
 
 def line_judges() -> list[GitLineJudge]:

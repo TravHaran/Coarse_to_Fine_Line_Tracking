@@ -9,7 +9,7 @@ intended as a conservative first stage, not as the final correspondence system.
 
 from difflib import SequenceMatcher
 
-from .diff_engine import DiffResult
+from .diff_engine import DiffResult, complete_result
 
 
 class BaselineDiffEngine:
@@ -28,11 +28,7 @@ class BaselineDiffEngine:
             for offset in range(block.size):
                 mapping[block.a + offset + 1] = block.b + offset + 1
 
-        matched_old = set(mapping)
-        matched_new = set(mapping.values())
-        unmatched_old = [line for line in range(1, len(old_lines) + 1) if line not in matched_old]
-        unmatched_new = [line for line in range(1, len(new_lines) + 1) if line not in matched_new]
-        return mapping, unmatched_old, unmatched_new
+        return complete_result(mapping, old_lines, new_lines)
 
 
 def diff_lines(old_lines: list[str], new_lines: list[str]) -> DiffResult:

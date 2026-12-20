@@ -6,11 +6,10 @@ from dataclasses import dataclass
 from typing import Sequence, Union
 
 from .adaptive_voting import AdaptiveVotingResult, adaptive_weighted_vote
-from .diff_engine import DiffResult, validate_result
+from .diff_engine import DiffResult, complete_result, validate_result
 from .features import FEATURE_NAMES, JUDGE_NAMES, CandidateFeatureExtractor
 from .line_judges import GitLineJudge, line_judges
 from .model_store import correct_class_probability
-from .movement import detect_moved_lines
 from .reliability_data import run_judge_predictions
 from .token_judges import GitTokenJudge, token_judges
 
@@ -50,7 +49,9 @@ class MLReliabilitySupervisor:
         if not isinstance(models, dict) or set(models) != set(JUDGE_NAMES):
             raise ValueError("Reliability model bundle must contain exactly eight judge models")
         if threshold_share != 0.5:
-            raise ValueError("The initial adaptive supervisor uses a strict >50% weighted-share threshold")
+            raise ValueError(
+                "The initial adaptive supervisor uses a strict >50% weighted-share threshold"
+            )
 
         self.models = models
         self.use_movement = use_movement
@@ -93,13 +94,7 @@ class MLReliabilitySupervisor:
         """Return the standard diff-engine tuple; unresolved lines remain unmatched."""
         report = self.analyze(old_lines, new_lines)
         mapping = report.voting.mapping
-        matched_old = set(mapping)
-        matched_new = set(mapping.values())
-        result: DiffResult = (
-            mapping,
-            [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-            [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-        )
+        result = complete_result(mapping, old_lines, new_lines)
         validate_result(result, len(old_lines), len(new_lines))
         return result
 

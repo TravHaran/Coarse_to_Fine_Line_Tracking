@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Sequence, Union
 
-from .diff_engine import DiffResult, validate_result
+from .diff_engine import DiffResult, complete_result, validate_result
 from .line_judges import GitLineJudge, line_judges
 from .token_judges import GitTokenJudge, token_judges
 from .voting import VotingResult, aggregate_votes, strict_majority_threshold
@@ -37,7 +37,9 @@ class EnsembleDiffEngine:
             raise ValueError("An ensemble needs uniquely named judges")
         if threshold is not None and not 1 <= threshold <= len(self.judges):
             raise ValueError("threshold must be between one and the number of judges")
-        self.threshold = threshold if threshold is not None else strict_majority_threshold(len(self.judges))
+        self.threshold = (
+            threshold if threshold is not None else strict_majority_threshold(len(self.judges))
+        )
         self.movement_detector = movement_detector
 
     def analyze(self, old_lines: list[str], new_lines: list[str]) -> EnsembleReport:
@@ -49,7 +51,9 @@ class EnsembleDiffEngine:
             mapping = dict(result[0])
             if self.movement_detector is not None:
                 mapping = self.movement_detector(old_lines, new_lines, mapping)
-                validate_result(_complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines))
+                validate_result(
+                    complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines)
+                )
             predictions[judge.name] = mapping
 
         voting = aggregate_votes(predictions, len(old_lines), self.threshold)
@@ -58,23 +62,7 @@ class EnsembleDiffEngine:
     def diff(self, old_lines: list[str], new_lines: list[str]) -> DiffResult:
         report = self.analyze(old_lines, new_lines)
         mapping = report.voting.mapping
-        matched_old = set(mapping)
-        matched_new = set(mapping.values())
-        return (
-            mapping,
-            [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-            [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-        )
-
-
-def _complete_result(mapping: dict[int, int], old_lines: list[str], new_lines: list[str]) -> DiffResult:
-    matched_old = set(mapping)
-    matched_new = set(mapping.values())
-    return (
-        mapping,
-        [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-        [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-    )
+        return complete_result(mapping, old_lines, new_lines)
 
 
 def four_line_judge_ensemble(threshold: int | None = None) -> EnsembleDiffEngine:

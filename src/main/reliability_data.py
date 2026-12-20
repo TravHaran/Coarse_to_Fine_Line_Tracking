@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping, Sequence, Union
 
-from .diff_engine import DiffResult, validate_result
+from .diff_engine import DiffResult, complete_result, validate_result
 from .features import CandidateFeatureExtractor
 from .line_judges import GitLineJudge, line_judges
 from .movement import detect_moved_lines
@@ -51,7 +51,9 @@ def run_judge_predictions(
         mapping = dict(result[0])
         if use_movement:
             mapping = detect_moved_lines(old_lines, new_lines, mapping)
-            validate_result(_complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines))
+            validate_result(
+                complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines)
+            )
         predictions[judge.name] = mapping
     return predictions
 
@@ -91,15 +93,17 @@ def build_labeled_examples(
                     if original_id is not None
                     else ()
                 )
-                examples.append(ReliabilityExample(
-                    judge_name,
-                    pair.source_id,
-                    old_line,
-                    candidate_new_line,
-                    features,
-                    label,
-                    line_categories or pair.mutation_categories,
-                ))
+                examples.append(
+                    ReliabilityExample(
+                        judge_name,
+                        pair.source_id,
+                        old_line,
+                        candidate_new_line,
+                        features,
+                        label,
+                        line_categories or pair.mutation_categories,
+                    )
+                )
     return examples
 
 
@@ -126,13 +130,3 @@ def examples_by_judge(
     for example in examples:
         grouped.setdefault(example.judge_name, []).append(example)
     return grouped
-
-
-def _complete_result(mapping: dict[int, int], old_lines: list[str], new_lines: list[str]) -> DiffResult:
-    matched_old = set(mapping)
-    matched_new = set(mapping.values())
-    return (
-        mapping,
-        [line for line in range(1, len(old_lines) + 1) if line not in matched_old],
-        [line for line in range(1, len(new_lines) + 1) if line not in matched_new],
-    )

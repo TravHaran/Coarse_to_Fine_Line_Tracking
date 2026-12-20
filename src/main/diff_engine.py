@@ -6,7 +6,10 @@ unmatched line is unresolved, not a confirmed deletion or insertion.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Protocol
+
+from .tokenization import tokenize_line
 
 DiffResult = tuple[dict[int, int], list[int], list[int]]
 
@@ -18,12 +21,22 @@ class DiffEngine(Protocol):
         """Return mappings, unmatched old lines, and unmatched new lines."""
 
 
+def complete_result(
+    mapping: dict[int, int], old_lines: list[str], new_lines: list[str]
+) -> DiffResult:
+    """Derive the two uncovered line lists from a one-based mapping."""
+    used = set(mapping.values())
+    return (
+        mapping,
+        [i for i in range(1, len(old_lines) + 1) if i not in mapping],
+        [j for j in range(1, len(new_lines) + 1) if j not in used],
+    )
+
+
 def validate_consolidations(
     mapping: dict[int, int], old_lines: list[str], new_lines: list[str]
 ) -> None:
     """Only adjacent nonempty source lines can reproduce one destination."""
-    from collections import defaultdict
-    from .token_judges import tokenize_line
 
     destinations = defaultdict(list)
 
