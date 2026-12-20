@@ -176,6 +176,10 @@ class TestSyntheticMutationGenerator(unittest.TestCase):
             self.assertFalse(source_sets["validation"] & source_sets["test"])
             self.assertEqual(len(pairs["train"]), 2 * len(split["train"]))
 
+    def test_explicit_evaluation_files_are_excluded(self):
+        files = ["dataset/original/counter_v1.java", "eval_dataset/eclipseTest/GC2_1.java"]
+        self.assertEqual(collect_source_files(files, extensions=[".java"]), [])
+
     def test_read_source_file_bounds_line_count(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "source.py"

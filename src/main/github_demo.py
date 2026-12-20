@@ -24,7 +24,6 @@ from urllib.parse import quote, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .ensemble import EnsembleDiffEngine
-from .features import JUDGE_NAMES
 from .ml_supervisor import MLReliabilitySupervisor
 from .model_store import ModelCompatibilityError, load_reliability_bundle
 from .movement import detect_moved_lines

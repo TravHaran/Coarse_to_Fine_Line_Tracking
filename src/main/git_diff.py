@@ -129,34 +129,31 @@ def git_diff(
     if algorithm not in DIFF_ALGORITHMS:
         raise ValueError(f"Unsupported Git diff algorithm {algorithm!r}")
 
-    try:
-        with tempfile.TemporaryDirectory(prefix="comp3110-diff-") as temporary_dir:
-            root = Path(temporary_dir)
-            old_path = root / "old.txt"
-            new_path = root / "new.txt"
-            _write_lines(old_path, old_lines)
-            _write_lines(new_path, new_lines)
-            command = [
-                "git", "diff", "--no-index", "--no-color", "--no-ext-diff",
-                "--no-textconv", "--unified=0", f"--diff-algorithm={algorithm}",
-                "--", str(old_path), str(new_path),
-            ]
-            try:
-                completed = subprocess.run(
-                    command,
-                    cwd=temporary_dir,
-                    env=_git_environment(),
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                )
-            except OSError as error:
-                raise GitDiffError(f"Unable to execute Git diff: {error}") from error
-            if completed.returncode not in (0, 1):
-                message = completed.stderr.strip() or completed.stdout.strip()
-                raise GitDiffError(f"Git diff failed with exit status {completed.returncode}: {message}")
-            return parse_unified_diff(completed.stdout, len(old_lines), len(new_lines))
-    except GitDiffError:
-        raise
+    with tempfile.TemporaryDirectory(prefix="comp3110-diff-") as temporary_dir:
+        root = Path(temporary_dir)
+        old_path = root / "old.txt"
+        new_path = root / "new.txt"
+        _write_lines(old_path, old_lines)
+        _write_lines(new_path, new_lines)
+        command = [
+            "git", "diff", "--no-index", "--no-color", "--no-ext-diff",
+            "--no-textconv", "--unified=0", f"--diff-algorithm={algorithm}",
+            "--", str(old_path), str(new_path),
+        ]
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=temporary_dir,
+                env=_git_environment(),
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except OSError as error:
+            raise GitDiffError(f"Unable to execute Git diff: {error}") from error
+        if completed.returncode not in (0, 1):
+            message = completed.stderr.strip() or completed.stdout.strip()
+            raise GitDiffError(f"Git diff failed with exit status {completed.returncode}: {message}")
+        return parse_unified_diff(completed.stdout, len(old_lines), len(new_lines))

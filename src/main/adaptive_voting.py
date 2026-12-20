@@ -120,7 +120,7 @@ def adaptive_weighted_vote(
                 if math.isclose(share, top_share, rel_tol=0.0, abs_tol=1e-12)
             ]
             winner = top_candidates[0] if len(top_candidates) == 1 else None
-            winning_share = top_share if winner is not None else top_share
+            winning_share = top_share
             winning_weight = candidate_weights.get(winner, 0.0) if winner is not None else 0.0
             if winner is None:
                 accepted = False

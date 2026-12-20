@@ -6,13 +6,15 @@ read labels or code from the hand-annotated evaluation datasets.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import random
 import re
-import sysconfig
-from typing import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Mapping, Sequence
+
+from .corpus import collect_source_files as collect_source_files
+from .corpus import split_corpus_files as split_corpus_files
 
 
 @dataclass
@@ -30,18 +32,20 @@ class MutationConfig:
     mutation_rate: float = 0.75
     min_mutations: int = 1
     max_mutations: int = 5
-    mutation_rates: Mapping[str, float] = field(default_factory=lambda: {
-        "insert_line": 1.0,
-        "delete_line": 0.8,
-        "modify_line": 1.0,
-        "move_line": 0.6,
-        "move_block": 0.5,
-        "duplicate_line": 0.7,
-        "duplicate_block": 0.4,
-        "rename_identifier": 0.8,
-        "modify_expression": 0.8,
-        "modify_whitespace": 0.6,
-    })
+    mutation_rates: Mapping[str, float] = field(
+        default_factory=lambda: {
+            "insert_line": 1.0,
+            "delete_line": 0.8,
+            "modify_line": 1.0,
+            "move_line": 0.6,
+            "move_block": 0.5,
+            "duplicate_line": 0.7,
+            "duplicate_block": 0.4,
+            "rename_identifier": 0.8,
+            "modify_expression": 0.8,
+            "modify_whitespace": 0.6,
+        }
+    )
 
     def __post_init__(self) -> None:
         if not 0 <= self.mutation_rate <= 1:
@@ -83,83 +87,6 @@ class SyntheticPair:
         return [line.content for line in self.new_lines]
 
 
-def collect_source_files(
-    roots: Sequence[str | Path] | None = None,
-    extensions: Sequence[str] = (".py",),
-    exclude_roots: Sequence[str | Path] = (),
-    max_files: int | None = None,
-) -> list[Path]:
-    """Collect source files without importing or executing them.
-
-    With no roots, Python standard-library source is discovered using
-    ``sysconfig``. Callers can supply additional roots and extensions for
-    Java/C/C++ corpora. Test trees, virtual environments, caches, and the
-    current repository's evaluation dataset are excluded by default.
-    """
-    selected_roots = [Path(root).expanduser().resolve() for root in (roots or [sysconfig.get_paths()["stdlib"]])]
-    excluded = [Path(root).expanduser().resolve() for root in exclude_roots]
-    excluded.extend(_default_exclusions())
-    allowed_extensions = {extension if extension.startswith(".") else f".{extension}" for extension in extensions}
-
-    candidates: set[Path] = set()
-    for root in selected_roots:
-        if root.is_file():
-            if root.suffix.lower() in allowed_extensions:
-                candidates.add(root)
-            continue
-        if not root.is_dir():
-            continue
-        for path in root.rglob("*"):
-            if not path.is_file() or path.suffix.lower() not in allowed_extensions:
-                continue
-            resolved = path.resolve()
-            if any(_is_within(resolved, excluded_root) for excluded_root in excluded):
-                continue
-            parts = {part.lower() for part in resolved.parts}
-            if parts & {"__pycache__", "site-packages", "dist-packages", ".venv", "venv", "node_modules"}:
-                continue
-            if path.name.startswith("test_") or path.name.endswith("_test.py"):
-                continue
-            candidates.add(resolved)
-
-    result = sorted(candidates)
-    if max_files is not None:
-        if max_files < 1:
-            raise ValueError("max_files must be positive")
-        result = result[:max_files]
-    return result
-
-
-def split_corpus_files(
-    source_files: Sequence[str | Path],
-    seed: int = 42,
-    train_ratio: float = 0.7,
-    validation_ratio: float = 0.15,
-    test_ratio: float = 0.15,
-) -> dict[str, list[Path]]:
-    """Split by unique original source file before generating any mutations."""
-    total_ratio = train_ratio + validation_ratio + test_ratio
-    if any(ratio <= 0 for ratio in (train_ratio, validation_ratio, test_ratio)):
-        raise ValueError("all split ratios must be positive")
-    if abs(total_ratio - 1.0) > 1e-8:
-        raise ValueError("split ratios must sum to 1")
-    files = sorted({Path(path).expanduser().resolve() for path in source_files})
-    if len(files) < 3:
-        raise ValueError("at least three distinct source files are required for train/validation/test splits")
-
-    random.Random(seed).shuffle(files)
-    train_end = min(max(1, int(len(files) * train_ratio)), len(files) - 2)
-    validation_end = min(
-        max(train_end + 1, int(len(files) * (train_ratio + validation_ratio))),
-        len(files) - 1,
-    )
-    return {
-        "train": files[:train_end],
-        "validation": files[train_end:validation_end],
-        "test": files[validation_end:],
-    }
-
-
 def read_source_file(path: str | Path, max_lines: int = 100) -> list[SourceLine]:
     """Read a bounded source snippet and assign stable within-file IDs."""
     if max_lines < 1:
@@ -179,7 +106,9 @@ def mutate_source(
     """Apply individual/combined mutations while preserving lineage IDs."""
     config = config or MutationConfig()
     rng = random.Random(seed)
-    old_lines = [SourceLine(index, line.content) for index, line in enumerate(original_lines, start=1)]
+    old_lines = [
+        SourceLine(index, line.content) for index, line in enumerate(original_lines, start=1)
+    ]
     current = [SourceLine(line.original_id, line.content) for line in old_lines]
     if not current:
         current = [SourceLine(None, "")]
@@ -239,7 +168,9 @@ def generate_pairs(
             original = read_source_file(source_path, max_lines)
             for version in range(examples_per_file):
                 pair_seed = _stable_seed(seed, split_name, str(source_path), version)
-                output[split_name].append(mutate_source(str(source_path), original, pair_seed, config))
+                output[split_name].append(
+                    mutate_source(str(source_path), original, pair_seed, config)
+                )
     return output
 
 
@@ -269,7 +200,7 @@ def save_generation_config(
             name: [str(Path(path).resolve()) for path in paths]
             for name, paths in split_files.items()
         },
-        "training_prohibited_roots": ["dataset/original", "dataset/modified"],
+        "training_prohibited_roots": ["dataset/original", "dataset/modified", "eval_dataset"],
         "explicit_exclusion_roots": [str(Path(path).resolve()) for path in exclude_roots],
     }
     path = Path(output_path)
@@ -305,20 +236,25 @@ def _apply_mutation(
         if len(lines) <= block_size:
             return None
         start = rng.randrange(len(lines) - block_size + 1)
-        block = lines[start:start + block_size]
-        del lines[start:start + block_size]
+        block = lines[start : start + block_size]
+        del lines[start : start + block_size]
         destination = rng.randrange(len(lines) + 1)
         lines[destination:destination] = block
-        return MutationEvent(operation, tuple(line.original_id for line in block if line.original_id is not None))
+        return MutationEvent(
+            operation, tuple(line.original_id for line in block if line.original_id is not None)
+        )
 
     if operation in ("duplicate_line", "duplicate_block"):
         block_size = 1 if operation == "duplicate_line" else min(rng.randint(2, 4), len(lines))
         start = rng.randrange(len(lines) - block_size + 1)
-        original_block = lines[start:start + block_size]
+        original_block = lines[start : start + block_size]
         copied = [SourceLine(None, item.content) for item in original_block]
         destination = rng.randrange(len(lines) + 1)
         lines[destination:destination] = copied
-        return MutationEvent(operation, tuple(line.original_id for line in original_block if line.original_id is not None))
+        return MutationEvent(
+            operation,
+            tuple(line.original_id for line in original_block if line.original_id is not None),
+        )
 
     index = rng.choice(eligible)
     line = lines[index]
@@ -343,7 +279,9 @@ def _apply_mutation(
 
 
 def _inserted_content(lines: Sequence[SourceLine], rng: random.Random) -> str:
-    identifiers = [match.group(0) for line in lines for match in re.finditer(r"\b[A-Za-z_]\w*\b", line.content)]
+    identifiers = [
+        match.group(0) for line in lines for match in re.finditer(r"\b[A-Za-z_]\w*\b", line.content)
+    ]
     if identifiers:
         return f"{rng.choice(identifiers)} = {rng.randint(0, 99)};"
     return f"synthetic_value_{rng.randint(0, 999)}"
@@ -352,11 +290,15 @@ def _inserted_content(lines: Sequence[SourceLine], rng: random.Random) -> str:
 def _modify_content(content: str, rng: random.Random) -> str:
     match = re.search(r"\b\d+\b", content)
     if match:
-        return content[:match.start()] + str(int(match.group(0)) + rng.randint(1, 9)) + content[match.end():]
+        return (
+            content[: match.start()]
+            + str(int(match.group(0)) + rng.randint(1, 9))
+            + content[match.end() :]
+        )
     suffix = f"_changed_{rng.randint(0, 99)}"
     identifier = re.search(r"\b[A-Za-z_]\w*\b", content)
     if identifier:
-        return content[:identifier.end()] + suffix + content[identifier.end():]
+        return content[: identifier.end()] + suffix + content[identifier.end() :]
     return content + suffix
 
 
@@ -366,18 +308,20 @@ def _rename_identifier(content: str, rng: random.Random) -> str:
         return _modify_content(content, rng)
     selected = rng.choice(identifiers)
     replacement = f"{selected.group(0)}_renamed"
-    return content[:selected.start()] + replacement + content[selected.end():]
+    return content[: selected.start()] + replacement + content[selected.end() :]
 
 
 def _modify_expression(content: str, rng: random.Random) -> str:
     number = re.search(r"\b\d+\b", content)
     if number:
-        return content[:number.start()] + str(int(number.group(0)) + 1) + content[number.end():]
+        return content[: number.start()] + str(int(number.group(0)) + 1) + content[number.end() :]
     operator = re.search(r"(?<![=!<>])(?:\+|-|\*|/|==|!=|<=|>=|=)(?![=])", content)
     if operator:
-        choices = [candidate for candidate in ("+", "-", "*", "/") if candidate != operator.group(0)]
+        choices = [
+            candidate for candidate in ("+", "-", "*", "/") if candidate != operator.group(0)
+        ]
         replacement = rng.choice(choices)
-        return content[:operator.start()] + replacement + content[operator.end():]
+        return content[: operator.start()] + replacement + content[operator.end() :]
     return _modify_content(content, rng)
 
 
@@ -396,22 +340,3 @@ def _stable_seed(seed: int, split_name: str, source_id: str, version: int) -> in
     for byte in value.encode("utf-8"):
         accumulator = ((accumulator ^ byte) * 16777619) & 0xFFFFFFFF
     return accumulator
-
-
-def _default_exclusions() -> list[Path]:
-    repository = Path(__file__).resolve().parents[2]
-    return [
-        repository / "dataset" / "original",
-        repository / "dataset" / "modified",
-        repository / "dataset" / "mappings",
-        repository / ".venv",
-        repository / "venv",
-    ]
-
-
-def _is_within(path: Path, parent: Path) -> bool:
-    try:
-        path.relative_to(parent)
-        return True
-    except ValueError:
-        return False

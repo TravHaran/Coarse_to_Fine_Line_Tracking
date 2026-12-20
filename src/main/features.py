@@ -92,7 +92,6 @@ class CandidateFeatureExtractor:
         old_position = old_index / max(1, len(self.old_lines) - 1)
         new_position = new_index / max(1, len(self.new_lines) - 1)
         old_content = self.old_lines[old_index]
-        new_content = self.new_lines[new_index]
         punctuation_ratio = (
             sum(1 for char in old_normalized if not char.isalnum() and char != "_")
             / max(1, len(old_normalized))

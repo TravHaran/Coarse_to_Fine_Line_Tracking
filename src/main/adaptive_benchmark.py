@@ -3,81 +3,35 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import statistics
+from pathlib import Path
 from time import perf_counter
 from typing import Any, Mapping, Sequence
 
 from .adaptive_voting import adaptive_weighted_vote
 from .baseline_diff import BaselineDiffEngine
-from .dataset_loader import DatasetPair, load_dataset
+from .benchmark_cases import (
+    BenchmarkCase,
+    cases_from_dataset,
+    load_heldout_synthetic_cases,
+)
+from .benchmark_cases import cases_from_synthetic as cases_from_synthetic
+from .benchmark_metrics import (
+    BenchmarkRow,
+    CaseMeasurement,
+    _aggregate_counts,
+    _make_row,
+    _measure_mapping,
+    render_markdown,
+)
+from .dataset_loader import load_dataset
 from .features import FEATURE_NAMES, JUDGE_NAMES, CandidateFeatureExtractor
 from .git_diff import DIFF_ALGORITHMS
 from .model_store import correct_class_probability, load_reliability_bundle
 from .movement import detect_moved_lines
-from .normalize import normalize_file, normalize_line
 from .reliability_data import default_judges
-from .synthetic_data import MutationConfig, SyntheticPair, generate_pairs
-from .token_judges import GitTokenJudge
-from .train_reliability import select_validation_weight_threshold
 from .voting import aggregate_votes
-
-
-@dataclass(frozen=True)
-class BenchmarkCase:
-    """One comparison with labels kept separate from algorithm inputs."""
-
-    name: str
-    split: str
-    old_lines: tuple[str, ...]
-    new_lines: tuple[str, ...]
-    ground_truth: Mapping[int, int]
-    categories_by_old_line: Mapping[int, tuple[str, ...]] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class CaseMeasurement:
-    """Metrics and runtime for one method on one pair."""
-
-    method: str
-    correct: int
-    incorrect: int
-    missing: int
-    evaluated_mappings: int
-    accepted: int
-    unresolved_old: int
-    candidate_hits: int
-    deletions: int
-    unresolved_deleted: int
-    runtime_seconds: float
-    ml_inference_overhead_seconds: float
-    category_counts: Mapping[str, tuple[int, int, int]]
-
-
-@dataclass(frozen=True)
-class BenchmarkRow:
-    """Aggregate metrics for one strategy on one dataset split."""
-
-    split: str
-    method: str
-    evaluated_mappings: int
-    correct: int
-    incorrect: int
-    accuracy: float
-    accepted: int
-    precision: float
-    coverage: float
-    unresolved_old: int
-    false_deletion_predictions: int
-    candidate_recall: float
-    runtime_median_seconds: float
-    ml_inference_overhead_seconds: float
-    deletions: int
-    unresolved_deleted: int
-    category_metrics: Mapping[str, Mapping[str, float | int]]
-
 
 METHOD_ORDER = (
     "Python difflib baseline",
@@ -89,90 +43,6 @@ METHOD_ORDER = (
     "ML per-line adaptive weight",
     "Candidate oracle upper bound",
 )
-
-
-def cases_from_synthetic(pairs: Sequence[SyntheticPair], split: str) -> list[BenchmarkCase]:
-    """Convert ID-tracked test pairs to normalized evaluation cases."""
-    cases = []
-    category_by_id: dict[str, set[str]] = {
-        "move_line": {"moved"},
-        "move_block": {"moved"},
-        "modify_line": {"modified"},
-        "rename_identifier": {"modified"},
-        "modify_expression": {"modified"},
-        "modify_whitespace": {"modified"},
-        "duplicate_line": {"duplicated"},
-        "duplicate_block": {"duplicated"},
-        "delete_line": {"deleted"},
-    }
-    for index, pair in enumerate(pairs, start=1):
-        categories: dict[int, set[str]] = {}
-        for event in pair.events:
-            for original_id in event.original_ids:
-                categories.setdefault(original_id, set()).update(category_by_id.get(event.category, set()))
-        per_line = {}
-        for old_line, source in enumerate(pair.old_lines, start=1):
-            labels = categories.get(source.original_id, set()) if source.original_id is not None else set()
-            if not labels:
-                labels = {"unchanged"}
-            per_line[old_line] = tuple(sorted(labels))
-        cases.append(BenchmarkCase(
-            f"synthetic-{index}:{Path(pair.source_id).name}",
-            split,
-            tuple(normalize_line(line) for line in pair.old_content()),
-            tuple(normalize_line(line) for line in pair.new_content()),
-            dict(pair.ground_truth),
-            per_line,
-        ))
-    return cases
-
-
-def cases_from_dataset(pairs: Sequence[DatasetPair], split: str) -> list[BenchmarkCase]:
-    """Convert XML-mapped files without exposing their labels to judges."""
-    return [BenchmarkCase(
-        pair.name,
-        split,
-        tuple(normalize_file(str(pair.old_file))),
-        tuple(normalize_file(str(pair.new_file))),
-        {old: new for old, new in pair.ground_truth if old > 0},
-        {},
-    ) for pair in pairs]
-
-
-def load_heldout_synthetic_cases(config_path: str | Path) -> list[BenchmarkCase]:
-    """Regenerate only reserved test-file mutations from a training manifest."""
-    config_file = Path(config_path).expanduser().resolve()
-    if not config_file.is_file():
-        raise FileNotFoundError(f"Synthetic generation manifest not found: {config_file}")
-    payload = json.loads(config_file.read_text(encoding="utf-8"))
-    split_files = payload.get("splits", {})
-    train_files = set(split_files.get("train", []))
-    validation_files = set(split_files.get("validation", []))
-    test_files = set(split_files.get("test", []))
-    if not test_files:
-        raise ValueError("Synthetic manifest has no held-out test source files")
-    if (train_files & test_files) or (validation_files & test_files) or (train_files & validation_files):
-        raise ValueError("Synthetic source-file splits overlap; refusing to evaluate leaky data")
-    missing = [path for path in test_files if not Path(path).is_file()]
-    if missing:
-        raise FileNotFoundError(
-            "Held-out corpus files are unavailable; rerun training with a local corpus and preserve its manifest"
-        )
-    mutation = payload["mutation_config"]
-    mutation_config = MutationConfig(
-        mutation_rate=mutation["mutation_rate"],
-        min_mutations=mutation["min_mutations"],
-        max_mutations=mutation["max_mutations"],
-        mutation_rates=mutation["mutation_rates"],
-    )
-    generated = generate_pairs(
-        {"test": [Path(path) for path in sorted(test_files)]},
-        examples_per_file=payload["examples_per_file"],
-        seed=payload["seed"],
-        config=mutation_config,
-        max_lines=payload["max_lines"],
-    )
-    return cases_from_synthetic(generated["test"], "Held-out synthetic test")
 
 
 def benchmark_cases(
@@ -210,14 +80,18 @@ def benchmark_cases(
             first = runs[0]
             totals = _aggregate_counts(first)
             timing_totals = [sum(result.runtime_seconds for result in run) for run in runs]
-            overhead_totals = [sum(result.ml_inference_overhead_seconds for result in run) for run in runs]
-            rows.append(_make_row(
-                split_name,
-                method,
-                totals,
-                statistics.median(timing_totals),
-                statistics.median(overhead_totals),
-            ))
+            overhead_totals = [
+                sum(result.ml_inference_overhead_seconds for result in run) for run in runs
+            ]
+            rows.append(
+                _make_row(
+                    split_name,
+                    method,
+                    totals,
+                    statistics.median(timing_totals),
+                    statistics.median(overhead_totals),
+                )
+            )
     return rows
 
 
@@ -256,8 +130,7 @@ def _evaluate_case(
     methods["Strict majority (8)"] = (majority.mapping, all_judge_time + majority_vote_time, 0.0)
 
     equal_weights = {
-        name: {old_line: 1.0 for old_line in mappings}
-        for name, mappings in predictions.items()
+        name: {old_line: 1.0 for old_line in mappings} for name, mappings in predictions.items()
     }
     started = perf_counter()
     equal_active = adaptive_weighted_vote(
@@ -293,7 +166,9 @@ def _evaluate_case(
     for judge_name in JUDGE_NAMES:
         for old_line, feature_dict in features[judge_name].items():
             vector = [float(feature_dict[name]) for name in FEATURE_NAMES]
-            ml_weights[judge_name][old_line] = correct_class_probability(bundle["models"][judge_name], vector)
+            ml_weights[judge_name][old_line] = correct_class_probability(
+                bundle["models"][judge_name], vector
+            )
     ml = adaptive_weighted_vote(
         predictions,
         ml_weights,
@@ -308,7 +183,11 @@ def _evaluate_case(
     candidate_oracle = {
         old_line: expected_new
         for old_line, expected_new in case.ground_truth.items()
-        if expected_new > 0 and any(old_line in mapping and mapping[old_line] == expected_new for mapping in predictions.values())
+        if expected_new > 0
+        and any(
+            old_line in mapping and mapping[old_line] == expected_new
+            for mapping in predictions.values()
+        )
     }
     oracle_time = perf_counter() - oracle_started
     methods["Candidate oracle upper bound"] = (candidate_oracle, all_judge_time + oracle_time, 0.0)
@@ -332,54 +211,6 @@ def _evaluate_case(
     return output
 
 
-def _measure_mapping(
-    case: BenchmarkCase,
-    method: str,
-    mapping: Mapping[int, int],
-    candidate_hit_lines: set[int],
-    runtime: float,
-    ml_overhead: float,
-) -> CaseMeasurement:
-    positive_truth = {old: new for old, new in case.ground_truth.items() if old > 0 and new > 0}
-    correct = sum(mapping.get(old) == new for old, new in positive_truth.items())
-    incorrect = sum(
-        1 for old, new in mapping.items()
-        if old not in positive_truth or positive_truth[old] != new
-    )
-    missing = len(positive_truth) - correct
-    categories: dict[str, tuple[int, int, int]] = {}
-    category_names = {
-        category
-        for old, labels in case.categories_by_old_line.items()
-        if old in positive_truth
-        for category in labels
-    }
-    for category in category_names:
-        old_lines = {
-            old for old, labels in case.categories_by_old_line.items()
-            if category in labels and old in positive_truth
-        }
-        total = len(old_lines)
-        category_correct = sum(mapping.get(old) == positive_truth[old] for old in old_lines)
-        category_incorrect = sum(old in mapping and mapping[old] != positive_truth[old] for old in old_lines)
-        categories[category] = (total, category_correct, category_incorrect)
-    return CaseMeasurement(
-        method,
-        int(correct),
-        int(incorrect),
-        int(missing),
-        len(positive_truth),
-        len(mapping),
-        len(case.old_lines) - len(mapping),
-        sum(old in candidate_hit_lines for old in positive_truth),
-        sum(new == -1 for new in case.ground_truth.values()),
-        sum(new == -1 and old not in mapping for old, new in case.ground_truth.items()),
-        runtime,
-        ml_overhead,
-        categories,
-    )
-
-
 def _static_training_weights(bundle: Mapping[str, Any]) -> dict[str, float]:
     weights = {}
     metrics = bundle.get("validation_metrics", {})
@@ -391,142 +222,20 @@ def _static_training_weights(bundle: Mapping[str, Any]) -> dict[str, float]:
     return weights
 
 
-def _aggregate_counts(measurements: Sequence[CaseMeasurement]) -> dict[str, Any]:
-    fields = (
-        "correct", "incorrect", "missing", "evaluated_mappings", "accepted",
-        "unresolved_old", "candidate_hits", "deletions",
-        "unresolved_deleted",
-    )
-    totals = {field: sum(getattr(measurement, field) for measurement in measurements) for field in fields}
-    category_counts: dict[str, list[int]] = {}
-    for measurement in measurements:
-        for category, counts in measurement.category_counts.items():
-            bucket = category_counts.setdefault(category, [0, 0, 0])
-            for index, value in enumerate(counts):
-                bucket[index] += value
-    totals["category_counts"] = category_counts
-    return totals
-
-
-def _make_row(
-    split_name: str,
-    method: str,
-    totals: Mapping[str, Any],
-    runtime_seconds: float,
-    ml_overhead_seconds: float,
-) -> BenchmarkRow:
-    correct = totals["correct"]
-    incorrect = totals["incorrect"]
-    evaluated = totals["evaluated_mappings"]
-    accepted = totals["accepted"]
-    precision = correct / accepted if accepted else 0.0
-    accuracy = correct / evaluated if evaluated else 1.0
-    coverage = correct / evaluated if evaluated else 1.0
-    candidate_recall = totals["candidate_hits"] / evaluated if evaluated else 1.0
-    category_metrics: dict[str, dict[str, float | int]] = {}
-    for category, (count, category_correct, category_incorrect) in totals["category_counts"].items():
-        category_metrics[category] = {
-            "evaluated": count,
-            "correct": category_correct,
-            "incorrect": category_incorrect,
-            "accuracy": category_correct / count if count else 1.0,
-        }
-    return BenchmarkRow(
-        split_name,
-        method,
-        evaluated,
-        correct,
-        incorrect,
-        accuracy,
-        accepted,
-        precision,
-        coverage,
-        totals["unresolved_old"],
-        0,  # Unmatched output is unresolved; no strategy asserts a deletion.
-        candidate_recall,
-        runtime_seconds,
-        ml_overhead_seconds,
-        totals["deletions"],
-        totals["unresolved_deleted"],
-        category_metrics,
-    )
-
-
-def render_markdown(rows: Sequence[BenchmarkRow], repeats: int, training_metrics: Mapping[str, Any] | None = None) -> str:
-    """Render aggregate results, category metrics, and model training evidence."""
-    lines = [
-        "# ML Adaptive Ensemble Comparative Evaluation",
-        "",
-        f"Repeated runs: **{repeats}**. Runtimes are medians over repeated totals. "
-        "Git subprocesses and movement processing are included; ML inference overhead is reported separately.",
-        "",
-        "A mapping is counted against positive old-to-new annotations. Deletions are reported separately. "
-        "Unmatched lines are unresolved, not confirmed deletions; therefore false confirmed-deletion predictions are zero.",
-        "Candidate oracle is a per-old-line upper bound: it uses ground truth only to select among judge candidates and ignores global one-to-one conflicts.",
-        "",
-        "| Evaluation | Method | Evaluated | Correct | Incorrect | Accuracy | Accepted | Precision | Coverage | Unresolved old | False deletions | Candidate recall | Median ms | ML overhead ms | GT deletions | Deleted unresolved |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
-    for row in rows:
-        lines.append(
-            f"| {row.split} | {row.method} | {row.evaluated_mappings} | {row.correct} | {row.incorrect} "
-            f"| {row.accuracy:.2%} | {row.accepted} | {row.precision:.2%} | {row.coverage:.2%} "
-            f"| {row.unresolved_old} | {row.false_deletion_predictions} | {row.candidate_recall:.2%} "
-            f"| {row.runtime_median_seconds * 1000:.3f} | {row.ml_inference_overhead_seconds * 1000:.3f} "
-            f"| {row.deletions} | {row.unresolved_deleted} |"
-        )
-    lines.extend(["", "## Synthetic performance by mutation category", ""])
-    category_rows = [row for row in rows if row.category_metrics]
-    if category_rows:
-        lines.extend([
-            "| Evaluation | Method | Category | Lines | Correct | Incorrect | Accuracy |",
-            "| --- | --- | --- | ---: | ---: | ---: | ---: |",
-        ])
-        for row in category_rows:
-            for category, metrics in sorted(row.category_metrics.items()):
-                lines.append(
-                    f"| {row.split} | {row.method} | {category} | {metrics['evaluated']} "
-                    f"| {metrics['correct']} | {metrics['incorrect']} | {metrics['accuracy']:.2%} |"
-                )
-    else:
-        lines.append("No synthetic category annotations were available.")
-
-    if training_metrics is not None:
-        lines.extend(["", "## Training and validation evidence", ""])
-        lines.append(f"- Model-fit training time (sum over eight models): {training_metrics.get('aggregate_model_training_time_seconds', 0):.6f} seconds.")
-        lines.append(f"- End-to-end training pipeline time: {training_metrics.get('total_pipeline_time_seconds', 0):.3f} seconds.")
-        lines.append(f"- Validation-selected minimum candidate weight: {training_metrics.get('selected_minimum_candidate_weight', 'unknown')}.")
-        lines.append("")
-        lines.append("| Judge | Train n | Incorrect | Correct | Validation accuracy | Precision | Recall | Brier | Depth |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for judge_name, values in training_metrics.get("models", {}).items():
-            distribution = values.get("class_distribution", {})
-            lines.append(
-                f"| {judge_name} | {values.get('training_examples', 0)} "
-                f"| {distribution.get('incorrect', 0)} | {distribution.get('correct', 0)} "
-                f"| {_format_percentage(values.get('validation_accuracy'))} "
-                f"| {_format_percentage(values.get('validation_precision'))} "
-                f"| {_format_percentage(values.get('validation_recall'))} "
-                f"| {_format_number(values.get('validation_brier_score'))} "
-                f"| {values.get('tree_depth', 0)} |"
-            )
-    return "\n".join(lines).rstrip() + "\n"
-
-
-def _format_percentage(value: Any) -> str:
-    return "n/a" if value is None else f"{float(value):.2%}"
-
-
-def _format_number(value: Any) -> str:
-    return "n/a" if value is None else f"{float(value):.4f}"
-
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Benchmark adaptive voting against voting baselines")
-    parser.add_argument("--model", type=Path, required=True, help="explicit path to a trusted reliability artifact")
+    parser = argparse.ArgumentParser(
+        description="Benchmark adaptive voting against voting baselines"
+    )
+    parser.add_argument(
+        "--model", type=Path, required=True, help="explicit path to a trusted reliability artifact"
+    )
     parser.add_argument("--mappings-dir", type=Path, default=Path("dataset/mappings"))
-    parser.add_argument("--synthetic-config", type=Path, default=Path("results/synthetic_generation.json"))
-    parser.add_argument("--training-metrics", type=Path, default=Path("results/reliability_training_metrics.json"))
+    parser.add_argument(
+        "--synthetic-config", type=Path, default=Path("results/synthetic_generation.json")
+    )
+    parser.add_argument(
+        "--training-metrics", type=Path, default=Path("results/reliability_training_metrics.json")
+    )
     parser.add_argument("--instructor-mappings-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=Path("results/adaptive_benchmark.md"))
     parser.add_argument("--repeats", type=int, default=3)
@@ -539,7 +248,9 @@ def main(argv: list[str] | None = None) -> int:
     cases.extend(cases_from_dataset(group_pairs, "Group XML dataset"))
     if args.instructor_mappings_dir is not None:
         if args.instructor_mappings_dir.is_dir():
-            cases.extend(cases_from_dataset(load_dataset(args.instructor_mappings_dir), "Instructor dataset"))
+            cases.extend(
+                cases_from_dataset(load_dataset(args.instructor_mappings_dir), "Instructor dataset")
+            )
         else:
             print(f"Instructor dataset unavailable; skipped: {args.instructor_mappings_dir}")
 

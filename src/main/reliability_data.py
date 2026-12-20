@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence, Union
+from typing import Mapping, Sequence
 
-from .diff_engine import DiffResult, complete_result, validate_result
+from .ensemble import Judge, collect_predictions
 from .features import CandidateFeatureExtractor
-from .line_judges import GitLineJudge, line_judges
+from .line_judges import line_judges
 from .movement import detect_moved_lines
 from .synthetic_data import SyntheticPair
-from .token_judges import GitTokenJudge, token_judges
-
-Judge = Union[GitLineJudge, GitTokenJudge]
+from .token_judges import token_judges
 
 
 @dataclass(frozen=True)
@@ -44,18 +42,9 @@ def run_judge_predictions(
     names = [judge.name for judge in selected_judges]
     if len(names) != len(set(names)):
         raise ValueError("Judge names must be unique")
-    predictions: dict[str, dict[int, int]] = {}
-    for judge in selected_judges:
-        result: DiffResult = judge.diff(old_lines, new_lines)
-        validate_result(result, len(old_lines), len(new_lines))
-        mapping = dict(result[0])
-        if use_movement:
-            mapping = detect_moved_lines(old_lines, new_lines, mapping)
-            validate_result(
-                complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines)
-            )
-        predictions[judge.name] = mapping
-    return predictions
+    return collect_predictions(
+        old_lines, new_lines, selected_judges, detect_moved_lines if use_movement else None
+    )
 
 
 def build_labeled_examples(

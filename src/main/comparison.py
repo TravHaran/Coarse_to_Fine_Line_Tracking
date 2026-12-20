@@ -18,7 +18,6 @@ from .ensemble import (
 )
 from .evaluation import EvaluationMode, EvaluationResult, MappingError, evaluate_pair
 from .line_judges import line_judges
-from .movement import detect_moved_lines
 from .token_judges import token_judges
 
 

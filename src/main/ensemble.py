@@ -14,6 +14,28 @@ Judge = Union[GitLineJudge, GitTokenJudge]
 MovementHook = Callable[[list[str], list[str], dict[int, int]], dict[int, int]]
 
 
+def collect_predictions(
+    old_lines: list[str],
+    new_lines: list[str],
+    judges: Sequence[Judge],
+    movement_detector: MovementHook | None,
+) -> dict[str, dict[int, int]]:
+    """Validate each judge before and after optional movement recovery."""
+    predictions: dict[str, dict[int, int]] = {}
+    for judge in judges:
+        result = judge.diff(old_lines, new_lines)
+        validate_result(result, len(old_lines), len(new_lines))
+        mapping = dict(result[0])
+        if movement_detector is not None:
+            mapping = movement_detector(old_lines, new_lines, mapping)
+            validate_result(
+                complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines)
+            )
+        predictions[judge.name] = mapping
+
+    return predictions
+
+
 @dataclass(frozen=True)
 class EnsembleReport:
     """Detailed per-judge and aggregate predictions for a single comparison."""
@@ -44,18 +66,7 @@ class EnsembleDiffEngine:
 
     def analyze(self, old_lines: list[str], new_lines: list[str]) -> EnsembleReport:
         """Run each judge independently, optionally postprocess, then vote."""
-        predictions: dict[str, dict[int, int]] = {}
-        for judge in self.judges:
-            result = judge.diff(old_lines, new_lines)
-            validate_result(result, len(old_lines), len(new_lines))
-            mapping = dict(result[0])
-            if self.movement_detector is not None:
-                mapping = self.movement_detector(old_lines, new_lines, mapping)
-                validate_result(
-                    complete_result(mapping, old_lines, new_lines), len(old_lines), len(new_lines)
-                )
-            predictions[judge.name] = mapping
-
+        predictions = collect_predictions(old_lines, new_lines, self.judges, self.movement_detector)
         voting = aggregate_votes(predictions, len(old_lines), self.threshold)
         return EnsembleReport(predictions, voting)
 
