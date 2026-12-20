@@ -93,7 +93,9 @@ def main() -> None:
         default=EvaluationMode.PARTIAL.value,
         help="partial correspondence scoring or standalone unmatched-as--1 scoring",
     )
-    parser.add_argument("--detailed", action="store_true", help="include line-level mismatch details")
+    parser.add_argument(
+        "--detailed", action="store_true", help="include line-level mismatch details"
+    )
     args = parser.parse_args()
 
     engine = _make_engine(args.engine)

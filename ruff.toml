@@ -1,0 +1,4 @@
+target-version = "py310"
+line-length = 100
+include = ["main.py", "src/**/*.py", "tests/**/*.py"]
+exclude = ["dataset", "eval_dataset"]

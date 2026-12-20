@@ -14,11 +14,12 @@ majority or ML ensemble implementation.
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import re
 import sys
+from collections.abc import Mapping
+from pathlib import Path
 from time import perf_counter
-from typing import Any, Mapping
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -134,12 +135,16 @@ def fetch_github_file(
             data = response.read(max_bytes + 1)
     except HTTPError as error:
         if 300 <= error.code < 400:
-            raise GitHubDemoError("GitHub redirected the link; use a direct public file URL.") from error
+            raise GitHubDemoError(
+                "GitHub redirected the link; use a direct public file URL."
+            ) from error
         raise GitHubDemoError(
             f"GitHub returned HTTP {error.code}. Confirm the file is public and the revision/path exists."
         ) from error
     except (URLError, TimeoutError, OSError) as error:
-        raise GitHubDemoError("Could not reach GitHub. Check the URL and your network connection.") from error
+        raise GitHubDemoError(
+            "Could not reach GitHub. Check the URL and your network connection."
+        ) from error
 
     if len(data) > max_bytes:
         raise GitHubDemoError(f"File exceeds the {max_bytes:,}-byte demo limit.")
@@ -167,24 +172,34 @@ def compare_lines(
     normalized_old = [normalize_line(line) for line in old_lines]
     normalized_new = [normalize_line(line) for line in new_lines]
     if strategy == "majority":
-        return EnsembleDiffEngine(movement_detector=detect_moved_lines).analyze(
-            normalized_old,
-            normalized_new,
-        ).voting.mapping
+        return (
+            EnsembleDiffEngine(movement_detector=detect_moved_lines)
+            .analyze(
+                normalized_old,
+                normalized_new,
+            )
+            .voting.mapping
+        )
     if strategy != "ml":
         raise ValueError("Strategy must be 'ml' or 'majority'.")
     if model_bundle is None:
         model_bundle = load_reliability_bundle(DEFAULT_MODEL, trusted=True)
-    return MLReliabilitySupervisor(model_bundle, use_movement=True).analyze(
-        normalized_old,
-        normalized_new,
-    ).voting.mapping
+    return (
+        MLReliabilitySupervisor(model_bundle, use_movement=True)
+        .analyze(
+            normalized_old,
+            normalized_new,
+        )
+        .voting.mapping
+    )
 
 
 def format_mapping(old_lines: list[str], mapping: Mapping[int, int]) -> str:
     """Format the public one-based mapping table; -1 means unresolved."""
     rows = ["Old file line    New file line"]
-    rows.extend(f"{old_line:<17}{mapping.get(old_line, -1)}" for old_line in range(1, len(old_lines) + 1))
+    rows.extend(
+        f"{old_line:<17}{mapping.get(old_line, -1)}" for old_line in range(1, len(old_lines) + 1)
+    )
     return "\n".join(rows)
 
 
@@ -200,7 +215,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="ml",
         help="mapping strategy (default: trained ML adaptive voting)",
     )
-    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="trusted local ML model path")
+    parser.add_argument(
+        "--model", type=Path, default=DEFAULT_MODEL, help="trusted local ML model path"
+    )
     return parser.parse_args(argv)
 
 
@@ -209,11 +226,19 @@ def main(argv: list[str] | None = None) -> int:
     try:
         old_lines = fetch_github_file(args.original_url)
         new_lines = fetch_github_file(args.modified_url)
-        bundle = load_reliability_bundle(args.model, trusted=True) if args.strategy == "ml" else None
+        bundle = (
+            load_reliability_bundle(args.model, trusted=True) if args.strategy == "ml" else None
+        )
         started = perf_counter()
         mapping = compare_lines(old_lines, new_lines, args.strategy, bundle)
         elapsed_ms = (perf_counter() - started) * 1000
-    except (GitHubDemoError, FileNotFoundError, ModelCompatibilityError, ValueError, RuntimeError) as error:
+    except (
+        GitHubDemoError,
+        FileNotFoundError,
+        ModelCompatibilityError,
+        ValueError,
+        RuntimeError,
+    ) as error:
         print(f"Unable to map GitHub files: {error}", file=sys.stderr)
         return 2
 

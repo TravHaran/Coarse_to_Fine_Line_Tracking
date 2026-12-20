@@ -5,9 +5,10 @@ from __future__ import annotations
 import platform
 import statistics
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from importlib import metadata
 from time import perf_counter
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from .features import FEATURE_NAMES, JUDGE_NAMES
 from .model_store import (

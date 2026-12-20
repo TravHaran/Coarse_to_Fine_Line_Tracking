@@ -6,9 +6,10 @@ from src.main.diff_engine import validate_result
 
 
 class ConsolidationTests(unittest.TestCase):
-    old = ["calculate(", "price,", "tax);"]
-    new = ["calculate(price, tax);"]
-    result = ({1: 1, 2: 1, 3: 1}, [], [])
+    def setUp(self):
+        self.old = ["calculate(", "price,", "tax);"]
+        self.new = ["calculate(price, tax);"]
+        self.result = ({1: 1, 2: 1, 3: 1}, [], [])
 
     def test_exact_join_requires_opt_in(self):
         with self.assertRaisesRegex(ValueError, "at most once"):

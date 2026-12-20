@@ -5,18 +5,19 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from .adaptive_voting import adaptive_weighted_vote
 from .baseline_diff import BaselineDiffEngine
 from .benchmark_cases import (
     BenchmarkCase,
     cases_from_dataset,
+    cases_from_synthetic,
     load_heldout_synthetic_cases,
 )
-from .benchmark_cases import cases_from_synthetic as cases_from_synthetic
 from .benchmark_metrics import (
     BenchmarkRow,
     CaseMeasurement,
@@ -32,6 +33,20 @@ from .model_store import correct_class_probability, load_reliability_bundle
 from .movement import detect_moved_lines
 from .reliability_data import default_judges
 from .voting import aggregate_votes
+
+__all__ = [
+    "METHOD_ORDER",
+    "BenchmarkCase",
+    "BenchmarkRow",
+    "CaseMeasurement",
+    "benchmark_cases",
+    "cases_from_dataset",
+    "cases_from_synthetic",
+    "load_heldout_synthetic_cases",
+    "main",
+    "render_markdown",
+]
+
 
 METHOD_ORDER = (
     "Python difflib baseline",

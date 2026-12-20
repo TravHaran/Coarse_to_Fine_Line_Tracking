@@ -1,6 +1,10 @@
 import unittest
 
-from src.main.ensemble import EnsembleDiffEngine, four_line_judge_ensemble, four_token_judge_ensemble
+from src.main.ensemble import (
+    EnsembleDiffEngine,
+    four_line_judge_ensemble,
+    four_token_judge_ensemble,
+)
 from src.main.voting import aggregate_votes, strict_majority_threshold
 
 
@@ -62,7 +66,9 @@ class TestVoting(unittest.TestCase):
             "c": {1: 5, 2: 5},
             "d": {1: 5, 2: 5},
             "e": {1: 5, 2: 5},
-            "f": {}, "g": {}, "h": {},
+            "f": {},
+            "g": {},
+            "h": {},
         }
         result = aggregate_votes(judges, old_line_count=2)
         self.assertEqual(result.mapping, {})

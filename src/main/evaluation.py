@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 from time import perf_counter
-from typing import Iterable
 
 from .dataset_loader import DatasetPair, GroundTruthMapping
 from .diff_engine import DiffEngine, DiffResult, validate_engine_result

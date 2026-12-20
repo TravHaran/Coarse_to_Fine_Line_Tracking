@@ -1,6 +1,6 @@
 import unittest
 
-from src.main.token_judges import GitTokenJudge, tokenize_line, tokenize_lines, token_judges
+from src.main.token_judges import GitTokenJudge, token_judges, tokenize_line, tokenize_lines
 
 
 class TestTokenizer(unittest.TestCase):
@@ -48,7 +48,8 @@ class TestTokenJudges(unittest.TestCase):
 
     def test_weak_token_overlap_abstains(self):
         mapping, unmatched_old, unmatched_new = GitTokenJudge("myers").diff(
-            ["alpha = 2;"], ["return omega;"],
+            ["alpha = 2;"],
+            ["return omega;"],
         )
         self.assertEqual(mapping, {})
         self.assertEqual(unmatched_old, [1])
@@ -56,7 +57,8 @@ class TestTokenJudges(unittest.TestCase):
 
     def test_mapping_is_one_to_one(self):
         mapping, unmatched_old, unmatched_new = GitTokenJudge("histogram").diff(
-            ["int x = 1;", "int x = 1;"], ["int x = 1;"],
+            ["int x = 1;", "int x = 1;"],
+            ["int x = 1;"],
         )
         self.assertEqual(len(mapping), len(set(mapping.values())))
         self.assertEqual(len(mapping) + len(unmatched_old), 2)

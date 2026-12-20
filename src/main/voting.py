@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -59,8 +59,12 @@ def aggregate_votes(
     if not 1 <= required_votes <= judge_count:
         raise ValueError("threshold must be between one and the number of judges")
 
-    discovered_lines = {old_line for predictions in judge_predictions.values() for old_line in predictions}
-    maximum_line = old_line_count if old_line_count is not None else max(discovered_lines, default=0)
+    discovered_lines = {
+        old_line for predictions in judge_predictions.values() for old_line in predictions
+    }
+    maximum_line = (
+        old_line_count if old_line_count is not None else max(discovered_lines, default=0)
+    )
     if maximum_line < 0:
         raise ValueError("old_line_count cannot be negative")
 
@@ -80,7 +84,9 @@ def aggregate_votes(
                 per_judge[name] = None
 
         maximum_votes = max(counts.values(), default=0)
-        top_candidates = [candidate for candidate, count in counts.items() if count == maximum_votes]
+        top_candidates = [
+            candidate for candidate, count in counts.items() if count == maximum_votes
+        ]
         winner = top_candidates[0] if maximum_votes and len(top_candidates) == 1 else None
         accepted = winner is not None and maximum_votes >= required_votes
         if accepted:
@@ -122,7 +128,10 @@ def aggregate_votes(
         )
         top_support = records[ranked[0]].votes_for_winner
         second_support = records[ranked[1]].votes_for_winner
-        if required_votes >= strict_majority_threshold(judge_count) and top_support == second_support:
+        if (
+            required_votes >= strict_majority_threshold(judge_count)
+            and top_support == second_support
+        ):
             for old_line in claimants:
                 records[old_line] = _with_status(records[old_line], "target-conflict")
             continue

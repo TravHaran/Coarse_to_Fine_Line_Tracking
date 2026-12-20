@@ -90,10 +90,11 @@ def validate_result(
         raise ValueError("A diff engine must return (mapping, unmatched_old, unmatched_new)")
 
     mapping, unmatched_old, unmatched_new = result
+    # Keep the same ValueError contract for every malformed engine result.
     if not isinstance(mapping, dict):
-        raise ValueError("The line mapping must be a dictionary")
+        raise ValueError("The line mapping must be a dictionary")  # noqa: TRY004
     if not isinstance(unmatched_old, list) or not isinstance(unmatched_new, list):
-        raise ValueError("Unmatched line collections must be lists")
+        raise ValueError("Unmatched line collections must be lists")  # noqa: TRY004
 
     old_values = list(mapping)
     new_values = list(mapping.values())

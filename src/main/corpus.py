@@ -2,8 +2,8 @@
 
 import random
 import sysconfig
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 
 def collect_source_files(

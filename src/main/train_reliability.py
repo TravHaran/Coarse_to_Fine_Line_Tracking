@@ -12,17 +12,17 @@ import argparse
 import json
 import random
 import sysconfig
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from .features import FEATURE_NAMES, JUDGE_NAMES
 from .model_store import (
     correct_class_probability,
     save_reliability_bundle,
 )
-from .model_training import DEFAULT_HYPERPARAMETERS as DEFAULT_HYPERPARAMETERS
-from .model_training import train_reliability_models
+from .model_training import DEFAULT_HYPERPARAMETERS, train_reliability_models
 from .reliability_data import build_labeled_examples
 from .synthetic_data import (
     MutationConfig,
@@ -31,6 +31,14 @@ from .synthetic_data import (
     save_generation_config,
     split_corpus_files,
 )
+
+__all__ = [
+    "DEFAULT_HYPERPARAMETERS",
+    "main",
+    "select_validation_weight_threshold",
+    "train_from_corpus",
+    "train_reliability_models",
+]
 
 
 def train_from_corpus(
@@ -180,7 +188,7 @@ def select_validation_weight_threshold(
     best_threshold = float(candidates[0])
     best_metrics: dict[str, float | int] | None = None
     best_key: tuple[float, float, float] | None = None
-    for candidate_threshold in sorted(set(float(value) for value in candidates)):
+    for candidate_threshold in sorted({float(value) for value in candidates}):
         correct = incorrect = positive_ground_truth = accepted = 0
         for pair, predictions, reliabilities in prepared:
             result = adaptive_weighted_vote(

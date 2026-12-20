@@ -24,7 +24,9 @@ def detect_moved_lines(
     old_frequency = Counter(normalized_old)
     new_frequency = Counter(normalized_new)
     recovered = dict(mapping)
-    if len(recovered) != len(set(recovered)) or len(recovered.values()) != len(set(recovered.values())):
+    if len(recovered) != len(set(recovered)) or len(recovered.values()) != len(
+        set(recovered.values())
+    ):
         raise ValueError("Input mapping must be one-to-one")
     if any(not 1 <= old <= len(old_lines) for old in recovered):
         raise ValueError("Input mapping contains an out-of-range old line")
@@ -59,8 +61,12 @@ def detect_moved_lines(
         # For duplicate text, require a unique mutual best context score.
         used_old = set(recovered)
         used_new = set(recovered.values())
-        old_candidates = [n for n, text in enumerate(normalized_old, start=1) if text and n not in used_old]
-        new_candidates = [n for n, text in enumerate(normalized_new, start=1) if text and n not in used_new]
+        old_candidates = [
+            n for n, text in enumerate(normalized_old, start=1) if text and n not in used_old
+        ]
+        new_candidates = [
+            n for n, text in enumerate(normalized_new, start=1) if text and n not in used_new
+        ]
         scores: dict[tuple[int, int], int] = {}
         for old_number in old_candidates:
             for new_number in new_candidates:
@@ -131,21 +137,25 @@ def _unique_mutual_best(
 
     old_best: dict[int, int] = {}
     for old_number in old_candidates:
-        chosen = select([
-            (new_number, score)
-            for (candidate_old, new_number), score in scores.items()
-            if candidate_old == old_number
-        ])
+        chosen = select(
+            [
+                (new_number, score)
+                for (candidate_old, new_number), score in scores.items()
+                if candidate_old == old_number
+            ]
+        )
         if chosen is not None:
             old_best[old_number] = chosen
 
     new_best: dict[int, int] = {}
     for new_number in new_candidates:
-        chosen = select([
-            (old_number, score)
-            for (old_number, candidate_new), score in scores.items()
-            if candidate_new == new_number
-        ])
+        chosen = select(
+            [
+                (old_number, score)
+                for (old_number, candidate_new), score in scores.items()
+                if candidate_new == new_number
+            ]
+        )
         if chosen is not None:
             new_best[new_number] = chosen
 

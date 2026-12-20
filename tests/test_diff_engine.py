@@ -28,7 +28,9 @@ class TestBaselineDiffEngine(unittest.TestCase):
         self.assertEqual(unmatched_new, [])
 
     def test_line_modification_is_unresolved(self):
-        mapping, unmatched_old, unmatched_new = self.engine.diff(["before", "old", "after"], ["before", "new", "after"])
+        mapping, unmatched_old, unmatched_new = self.engine.diff(
+            ["before", "old", "after"], ["before", "new", "after"]
+        )
         self.assertEqual(mapping, {1: 1, 3: 3})
         self.assertEqual(unmatched_old, [2])
         self.assertEqual(unmatched_new, [2])
@@ -61,7 +63,9 @@ class TestBaselineDiffEngine(unittest.TestCase):
         self.assertEqual(self.engine.diff(old, new), ({1: 1}, [], []))
 
     def test_one_based_indexing(self):
-        mapping, unmatched_old, unmatched_new = self.engine.diff(["removed", "keep"], ["keep", "added"])
+        mapping, unmatched_old, unmatched_new = self.engine.diff(
+            ["removed", "keep"], ["keep", "added"]
+        )
         self.assertEqual(mapping, {2: 1})
         self.assertEqual(unmatched_old, [1])
         self.assertEqual(unmatched_new, [2])

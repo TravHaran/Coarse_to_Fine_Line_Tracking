@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 GroundTruthMapping = tuple[int, int]
 
@@ -47,7 +47,9 @@ def load_dataset(mappings_dir: str | Path) -> list[DatasetPair]:
             raise ValueError(f"Malformed XML in {mapping_file}: {error}") from error
 
         if root.tag != "lineMapping":
-            raise ValueError(f"Unexpected XML root <{root.tag}> in {mapping_file}; expected <lineMapping>")
+            raise ValueError(
+                f"Unexpected XML root <{root.tag}> in {mapping_file}; expected <lineMapping>"
+            )
         old_attr = root.get("oldFile")
         new_attr = root.get("newFile")
         if not old_attr or not new_attr:
@@ -57,7 +59,9 @@ def load_dataset(mappings_dir: str | Path) -> list[DatasetPair]:
         new_file = (mapping_file.parent / new_attr).resolve()
         for source_file in (old_file, new_file):
             if not source_file.is_file():
-                raise FileNotFoundError(f"Source file referenced by {mapping_file} not found: {source_file}")
+                raise FileNotFoundError(
+                    f"Source file referenced by {mapping_file} not found: {source_file}"
+                )
 
         old_count = len(old_file.read_text(encoding="utf-8").splitlines())
         new_count = len(new_file.read_text(encoding="utf-8").splitlines())
@@ -68,14 +72,18 @@ def load_dataset(mappings_dir: str | Path) -> list[DatasetPair]:
 
         for index, element in enumerate(list(root), start=1):
             if element.tag != "mapping":
-                raise ValueError(f"Unexpected <{element.tag}> element in {mapping_file}; expected <mapping>")
+                raise ValueError(
+                    f"Unexpected <{element.tag}> element in {mapping_file}; expected <mapping>"
+                )
             old_raw = element.get("oldLine")
             new_raw = element.get("newLine")
             try:
                 old_line = int(old_raw) if old_raw is not None else None
                 new_line = int(new_raw) if new_raw is not None else None
             except ValueError as error:
-                raise ValueError(f"Invalid line number in {mapping_file}, mapping {index}") from error
+                raise ValueError(
+                    f"Invalid line number in {mapping_file}, mapping {index}"
+                ) from error
             if old_line is None or new_line is None or (old_line == -1 and new_line == -1):
                 raise ValueError(f"Malformed mapping {index} in {mapping_file}")
             if old_line != -1 and not 1 <= old_line <= old_count:
@@ -87,9 +95,13 @@ def load_dataset(mappings_dir: str | Path) -> list[DatasetPair]:
             if annotation in seen_pairs:
                 raise ValueError(f"Duplicate annotation {annotation} in {mapping_file}")
             if old_line != -1 and old_line in seen_old:
-                raise ValueError(f"Old line {old_line} is annotated more than once in {mapping_file}")
+                raise ValueError(
+                    f"Old line {old_line} is annotated more than once in {mapping_file}"
+                )
             if new_line != -1 and new_line in seen_new:
-                raise ValueError(f"New line {new_line} is annotated more than once in {mapping_file}")
+                raise ValueError(
+                    f"New line {new_line} is annotated more than once in {mapping_file}"
+                )
             seen_pairs.add(annotation)
             if old_line != -1:
                 seen_old.add(old_line)
@@ -97,6 +109,8 @@ def load_dataset(mappings_dir: str | Path) -> list[DatasetPair]:
                 seen_new.add(new_line)
             annotations.append(annotation)
 
-        pairs.append(DatasetPair(mapping_file.stem, mapping_file, old_file, new_file, tuple(annotations)))
+        pairs.append(
+            DatasetPair(mapping_file.stem, mapping_file, old_file, new_file, tuple(annotations))
+        )
 
     return pairs

@@ -4,7 +4,6 @@ from pathlib import Path
 
 from src.main.dataset_loader import load_dataset
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -34,7 +33,7 @@ class TestDatasetLoader(unittest.TestCase):
                 '<mapping oldLine="1" newLine="1" />'
                 '<mapping oldLine="2" newLine="-1" />'
                 '<mapping oldLine="-1" newLine="2" />'
-                '</lineMapping>',
+                "</lineMapping>",
                 encoding="utf-8",
             )
             pair = load_dataset(mappings)[0]

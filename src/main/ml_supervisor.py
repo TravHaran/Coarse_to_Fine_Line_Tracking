@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence, Union
 
 from .adaptive_voting import AdaptiveVotingResult, adaptive_weighted_vote
 from .diff_engine import DiffResult, complete_result, validate_result
+from .ensemble import Judge
 from .features import FEATURE_NAMES, JUDGE_NAMES, CandidateFeatureExtractor
-from .line_judges import GitLineJudge, line_judges
+from .line_judges import line_judges
 from .model_store import correct_class_probability
 from .reliability_data import run_judge_predictions
-from .token_judges import GitTokenJudge, token_judges
-
-Judge = Union[GitLineJudge, GitTokenJudge]
+from .token_judges import token_judges
 
 
 @dataclass(frozen=True)

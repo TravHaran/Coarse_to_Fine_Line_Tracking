@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from src.main.adaptive_benchmark import (
-    BenchmarkCase,
     METHOD_ORDER,
+    BenchmarkCase,
     _evaluate_case,
     cases_from_dataset,
     load_heldout_synthetic_cases,
@@ -20,13 +20,11 @@ class TestAdaptiveBenchmark(unittest.TestCase):
             "judge_names": JUDGE_NAMES,
             "feature_names": FEATURE_NAMES,
             "models": {
-                name: ConstantProbabilityModel(1.0, len(FEATURE_NAMES))
-                for name in JUDGE_NAMES
+                name: ConstantProbabilityModel(1.0, len(FEATURE_NAMES)) for name in JUDGE_NAMES
             },
             "minimum_candidate_weight": 0.5,
             "validation_metrics": {
-                name: {"class_distribution": {"correct": 9, "incorrect": 1}}
-                for name in JUDGE_NAMES
+                name: {"class_distribution": {"correct": 9, "incorrect": 1}} for name in JUDGE_NAMES
             },
         }
 
@@ -52,7 +50,12 @@ class TestAdaptiveBenchmark(unittest.TestCase):
         )
         measurements = _evaluate_case(case, self.bundle, use_movement=True)
         self.assertEqual(set(measurements), set(METHOD_ORDER))
-        for method in ("Strict majority (8)", "Equal active-voter weight", "ML per-line adaptive weight", "Candidate oracle upper bound"):
+        for method in (
+            "Strict majority (8)",
+            "Equal active-voter weight",
+            "ML per-line adaptive weight",
+            "Candidate oracle upper bound",
+        ):
             measurement = measurements[method]
             self.assertEqual(measurement.correct, 2)
             self.assertEqual(measurement.incorrect, 0)
@@ -61,7 +64,9 @@ class TestAdaptiveBenchmark(unittest.TestCase):
             self.assertEqual(measurement.deletions, 1)
             self.assertEqual(measurement.unresolved_deleted, 1)
             self.assertNotIn("deleted", measurement.category_counts)
-        self.assertGreater(measurements["ML per-line adaptive weight"].ml_inference_overhead_seconds, 0)
+        self.assertGreater(
+            measurements["ML per-line adaptive weight"].ml_inference_overhead_seconds, 0
+        )
 
     def test_group_dataset_keeps_annotations_as_evaluation_only_labels(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -74,6 +79,7 @@ class TestAdaptiveBenchmark(unittest.TestCase):
                 encoding="utf-8",
             )
             from src.main.dataset_loader import load_dataset
+
             case = cases_from_dataset(load_dataset(root), "group")[0]
             self.assertEqual(case.ground_truth, {1: 1})
             self.assertEqual(case.old_lines, ("old",))

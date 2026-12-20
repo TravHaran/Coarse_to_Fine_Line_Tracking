@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from difflib import SequenceMatcher
 import math
-from typing import Mapping
+from collections import Counter
+from collections.abc import Mapping
+from difflib import SequenceMatcher
 
 from .normalize import normalize_line
 from .token_judges import tokenize_line
@@ -87,19 +87,19 @@ class CandidateFeatureExtractor:
         common_tokens = sum((old_counts & new_counts).values())
         token_total = len(old_tokens) + len(new_tokens)
         token_similarity = (2 * common_tokens / token_total) if token_total else 1.0
-        token_overlap = common_tokens / len(old_tokens) if old_tokens else (1.0 if not new_tokens else 0.0)
+        token_overlap = (
+            common_tokens / len(old_tokens) if old_tokens else (1.0 if not new_tokens else 0.0)
+        )
 
         old_position = old_index / max(1, len(self.old_lines) - 1)
         new_position = new_index / max(1, len(self.new_lines) - 1)
         old_content = self.old_lines[old_index]
-        punctuation_ratio = (
-            sum(1 for char in old_normalized if not char.isalnum() and char != "_")
-            / max(1, len(old_normalized))
-        )
+        punctuation_ratio = sum(
+            1 for char in old_normalized if not char.isalnum() and char != "_"
+        ) / max(1, len(old_normalized))
 
         predictions = [
-            (name, mapping.get(old_line))
-            for name, mapping in self.judge_predictions.items()
+            (name, mapping.get(old_line)) for name, mapping in self.judge_predictions.items()
         ]
         active = [(name, candidate) for name, candidate in predictions if candidate is not None]
         active_count = len(active)
@@ -107,8 +107,7 @@ class CandidateFeatureExtractor:
         distinct_candidates = len({candidate for _, candidate in active})
         denominator = max(1, len(self.judge_predictions))
         line_support = sum(
-            name.endswith("-Line") and candidate == candidate_new_line
-            for name, candidate in active
+            name.endswith("-Line") and candidate == candidate_new_line for name, candidate in active
         )
         token_support = sum(
             name.endswith("-Token") and candidate == candidate_new_line
@@ -172,7 +171,9 @@ class CandidateFeatureExtractor:
         return self._char_similarity_cache[key]
 
     def _context_similarity(self, old_index: int, new_index: int) -> float:
-        if not (0 <= old_index < len(self.normalized_old) and 0 <= new_index < len(self.normalized_new)):
+        if not (
+            0 <= old_index < len(self.normalized_old) and 0 <= new_index < len(self.normalized_new)
+        ):
             return 0.0
         old_line = old_index + 1
         new_line = new_index + 1

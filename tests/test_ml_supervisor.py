@@ -11,7 +11,7 @@ from src.main.model_store import ConstantProbabilityModel, save_reliability_bund
 
 
 class LengthReliabilityModel:
-    classes_ = [0, 1]
+    classes_ = (0, 1)
 
     def predict_proba(self, rows):
         output = []
@@ -28,10 +28,8 @@ class TestMLReliabilitySupervisor(unittest.TestCase):
             "schema_version": 1,
             "feature_names": FEATURE_NAMES,
             "judge_names": JUDGE_NAMES,
-            "models": models or {
-                name: ConstantProbabilityModel(1.0, len(FEATURE_NAMES))
-                for name in JUDGE_NAMES
-            },
+            "models": models
+            or {name: ConstantProbabilityModel(1.0, len(FEATURE_NAMES)) for name in JUDGE_NAMES},
             "hyperparameters": {},
             "training_corpus_config": {},
             "random_seed": 42,
@@ -68,7 +66,17 @@ class TestMLReliabilitySupervisor(unittest.TestCase):
             save_reliability_bundle(self._bundle(), model_path)
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                status = main([str(old), str(new), "--strategy", "ml", "--model", str(model_path), "--verbose"])
+                status = main(
+                    [
+                        str(old),
+                        str(new),
+                        "--strategy",
+                        "ml",
+                        "--model",
+                        str(model_path),
+                        "--verbose",
+                    ]
+                )
             self.assertEqual(status, 0)
             rendered = output.getvalue()
             self.assertIn("reliability=1.000", rendered)
@@ -98,10 +106,16 @@ class TestMLReliabilitySupervisor(unittest.TestCase):
             new.write_text("x\n", encoding="utf-8")
             errors = io.StringIO()
             with contextlib.redirect_stderr(errors):
-                status = main([
-                    str(old), str(new), "--strategy", "ml",
-                    "--model", str(root / "missing.joblib"),
-                ])
+                status = main(
+                    [
+                        str(old),
+                        str(new),
+                        "--strategy",
+                        "ml",
+                        "--model",
+                        str(root / "missing.joblib"),
+                    ]
+                )
             self.assertEqual(status, 2)
             self.assertIn("Reliability model not found", errors.getvalue())
 

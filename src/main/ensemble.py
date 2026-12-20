@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, Sequence, Union
 
 from .diff_engine import DiffResult, complete_result, validate_result
 from .line_judges import GitLineJudge, line_judges
 from .token_judges import GitTokenJudge, token_judges
 from .voting import VotingResult, aggregate_votes, strict_majority_threshold
 
-Judge = Union[GitLineJudge, GitTokenJudge]
+Judge = GitLineJudge | GitTokenJudge
 MovementHook = Callable[[list[str], list[str], dict[int, int]], dict[int, int]]
 
 

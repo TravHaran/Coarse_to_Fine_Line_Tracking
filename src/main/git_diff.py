@@ -7,13 +7,13 @@ hunk sides are represented by empty line-number tuples.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
-from typing import Iterable
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
 
 DIFF_ALGORITHMS = ("myers", "minimal", "patience", "histogram")
 _HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -56,12 +56,14 @@ def parse_unified_diff(
         match = _HUNK_HEADER.match(line)
         if match:
             old_start, old_count, new_start, new_count = match.groups()
-            hunks.append((
-                int(old_start),
-                int(old_count) if old_count is not None else 1,
-                int(new_start),
-                int(new_count) if new_count is not None else 1,
-            ))
+            hunks.append(
+                (
+                    int(old_start),
+                    int(old_count) if old_count is not None else 1,
+                    int(new_start),
+                    int(new_count) if new_count is not None else 1,
+                )
+            )
 
     mapping: dict[int, int] = {}
     regions: list[ChangedRegion] = []
@@ -97,14 +99,16 @@ def parse_unified_diff(
 
 def _git_environment() -> dict[str, str]:
     env = os.environ.copy()
-    env.update({
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_SYSTEM": os.devnull,
-        "GIT_PAGER": "cat",
-        "GIT_TERMINAL_PROMPT": "0",
-        "LC_ALL": "C",
-    })
+    env.update(
+        {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
+            "GIT_PAGER": "cat",
+            "GIT_TERMINAL_PROMPT": "0",
+            "LC_ALL": "C",
+        }
+    )
     return env
 
 
@@ -136,9 +140,17 @@ def git_diff(
         _write_lines(old_path, old_lines)
         _write_lines(new_path, new_lines)
         command = [
-            "git", "diff", "--no-index", "--no-color", "--no-ext-diff",
-            "--no-textconv", "--unified=0", f"--diff-algorithm={algorithm}",
-            "--", str(old_path), str(new_path),
+            "git",
+            "diff",
+            "--no-index",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--unified=0",
+            f"--diff-algorithm={algorithm}",
+            "--",
+            str(old_path),
+            str(new_path),
         ]
         try:
             completed = subprocess.run(
@@ -155,5 +167,7 @@ def git_diff(
             raise GitDiffError(f"Unable to execute Git diff: {error}") from error
         if completed.returncode not in (0, 1):
             message = completed.stderr.strip() or completed.stdout.strip()
-            raise GitDiffError(f"Git diff failed with exit status {completed.returncode}: {message}")
+            raise GitDiffError(
+                f"Git diff failed with exit status {completed.returncode}: {message}"
+            )
         return parse_unified_diff(completed.stdout, len(old_lines), len(new_lines))

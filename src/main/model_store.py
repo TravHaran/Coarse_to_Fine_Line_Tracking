@@ -6,12 +6,13 @@ from an untrusted source; callers must opt in explicitly.
 
 from __future__ import annotations
 
+import os
+import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import metadata
-import os
 from pathlib import Path
-import tempfile
-from typing import Any, Mapping
+from typing import Any
 
 from .features import FEATURE_NAMES, JUDGE_NAMES
 
@@ -108,7 +109,9 @@ def load_reliability_bundle(
     try:
         bundle = joblib.load(source)
     except Exception as error:
-        raise ModelCompatibilityError(f"Unable to read reliability model {source}: {error}") from error
+        raise ModelCompatibilityError(
+            f"Unable to read reliability model {source}: {error}"
+        ) from error
     if not isinstance(bundle, dict):
         raise ModelCompatibilityError("Reliability model artifact must contain a dictionary")
     _validate_bundle(bundle)
@@ -117,7 +120,9 @@ def load_reliability_bundle(
         try:
             runtime_sklearn = metadata.version("scikit-learn")
         except metadata.PackageNotFoundError as error:
-            raise RuntimeError("scikit-learn is required to load this model; install requirements-ml.txt") from error
+            raise RuntimeError(
+                "scikit-learn is required to load this model; install requirements-ml.txt"
+            ) from error
         if _major_minor(recorded_sklearn) != _major_minor(runtime_sklearn):
             raise ModelCompatibilityError(
                 f"Model was trained with scikit-learn {recorded_sklearn}, but runtime has {runtime_sklearn}; "
@@ -152,7 +157,9 @@ def _validate_bundle(bundle: Mapping[str, Any]) -> None:
         raise ModelCompatibilityError("Model judge names/order do not match this application")
     models = bundle["models"]
     if not isinstance(models, Mapping) or set(models) != set(JUDGE_NAMES):
-        raise ModelCompatibilityError("Model artifact must contain exactly one model for each of the eight judges")
+        raise ModelCompatibilityError(
+            "Model artifact must contain exactly one model for each of the eight judges"
+        )
     for name in JUDGE_NAMES:
         if not callable(getattr(models[name], "predict_proba", None)):
             raise ModelCompatibilityError(f"Model for {name} does not implement predict_proba")
@@ -163,4 +170,6 @@ def _major_minor(version: str) -> tuple[int, int]:
         parts = version.split(".")
         return int(parts[0]), int(parts[1])
     except (ValueError, IndexError) as error:
-        raise ModelCompatibilityError(f"Unrecognized scikit-learn version string: {version!r}") from error
+        raise ModelCompatibilityError(
+            f"Unrecognized scikit-learn version string: {version!r}"
+        ) from error

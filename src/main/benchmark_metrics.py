@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from .benchmark_cases import BenchmarkCase
 
@@ -178,11 +179,15 @@ def render_markdown(
     lines = [
         "# ML Adaptive Ensemble Comparative Evaluation",
         "",
-        f"Repeated runs: **{repeats}**. Runtimes are medians over repeated totals. "
-        "Git subprocesses and movement processing are included; ML inference overhead is reported separately.",
+        (
+            f"Repeated runs: **{repeats}**. Runtimes are medians over repeated totals. "
+            "Git subprocesses and movement processing are included; ML inference overhead is reported separately."
+        ),
         "",
-        "A mapping is counted against positive old-to-new annotations. Deletions are reported separately. "
-        "Unmatched lines are unresolved, not confirmed deletions; therefore false confirmed-deletion predictions are zero.",
+        (
+            "A mapping is counted against positive old-to-new annotations. Deletions are reported separately. "
+            "Unmatched lines are unresolved, not confirmed deletions; therefore false confirmed-deletion predictions are zero."
+        ),
         "Candidate oracle is a per-old-line upper bound: it uses ground truth only to select among judge candidates and ignores global one-to-one conflicts.",
         "",
         "| Evaluation | Method | Evaluated | Correct | Incorrect | Accuracy | Accepted | Precision | Coverage | Unresolved old | False deletions | Candidate recall | Median ms | ML overhead ms | GT deletions | Deleted unresolved |",

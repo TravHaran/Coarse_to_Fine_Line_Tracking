@@ -6,11 +6,21 @@ from src.main.adaptive_voting import adaptive_weighted_vote
 class TestAdaptiveWeightedVoting(unittest.TestCase):
     def test_candidate_weighting_and_per_line_reliability(self):
         names = [
-            "Myers-Line", "Minimal-Line", "Patience-Line", "Histogram-Line",
-            "Myers-Token", "Minimal-Token", "Patience-Token", "Histogram-Token",
+            "Myers-Line",
+            "Minimal-Line",
+            "Patience-Line",
+            "Histogram-Line",
+            "Myers-Token",
+            "Minimal-Token",
+            "Patience-Token",
+            "Histogram-Token",
         ]
         predictions = {
-            name: ({1: (12 if index in (2, 3) else 8), 2: 3} if index < 4 else {1: (12 if index == 7 else 8), 2: 3})
+            name: (
+                {1: (12 if index in (2, 3) else 8), 2: 3}
+                if index < 4
+                else {1: (12 if index == 7 else 8), 2: 3}
+            )
             for index, name in enumerate(names)
         }
         reliabilities = {
@@ -26,7 +36,9 @@ class TestAdaptiveWeightedVoting(unittest.TestCase):
         result = adaptive_weighted_vote(predictions, reliabilities, 2)
         self.assertEqual(result.mapping, {1: 12, 2: 3})
         self.assertAlmostEqual(result.decisions[1].candidate_shares[12], 0.75)
-        self.assertAlmostEqual(result.decisions[1].normalized_judge_weights["Histogram-Token"], 0.25)
+        self.assertAlmostEqual(
+            result.decisions[1].normalized_judge_weights["Histogram-Token"], 0.25
+        )
         self.assertNotEqual(
             result.decisions[1].normalized_judge_weights["Myers-Line"],
             result.decisions[2].normalized_judge_weights["Myers-Line"],

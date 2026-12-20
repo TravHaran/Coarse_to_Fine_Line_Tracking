@@ -88,7 +88,9 @@ class TestEvaluation(unittest.TestCase):
         total = aggregate_results(rows)
         self.assertEqual(total.total_ground_truth_mappings, 4)
         self.assertEqual(total.correct_mappings, 2)
-        self.assertEqual(total.execution_time_seconds, sum(row.execution_time_seconds for row in rows))
+        self.assertEqual(
+            total.execution_time_seconds, sum(row.execution_time_seconds for row in rows)
+        )
         self.assertEqual(total.mapping_accuracy, 1.0)
 
 

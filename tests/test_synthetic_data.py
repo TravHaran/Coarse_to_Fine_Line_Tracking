@@ -19,7 +19,12 @@ class TestSyntheticMutationGenerator(unittest.TestCase):
         self.source = [
             SourceLine(index, content)
             for index, content in enumerate(
-                ["def calculate(total, value):", "    result = total + value", "    return result", ""],
+                [
+                    "def calculate(total, value):",
+                    "    result = total + value",
+                    "    return result",
+                    "",
+                ],
                 start=1,
             )
         ]
@@ -52,7 +57,12 @@ class TestSyntheticMutationGenerator(unittest.TestCase):
                 self.assertEqual(len(original_ids), len(set(original_ids)))
 
     def test_content_edits_keep_their_source_identity(self):
-        for operation in ("modify_line", "rename_identifier", "modify_expression", "modify_whitespace"):
+        for operation in (
+            "modify_line",
+            "rename_identifier",
+            "modify_expression",
+            "modify_whitespace",
+        ):
             with self.subTest(operation=operation):
                 config = MutationConfig(
                     mutation_rate=1.0,
@@ -168,8 +178,7 @@ class TestSyntheticMutationGenerator(unittest.TestCase):
             split = split_corpus_files(paths, seed=45)
             pairs = generate_pairs(split, examples_per_file=2, seed=45, max_lines=10)
             source_sets = {
-                name: {pair.source_id for pair in values}
-                for name, values in pairs.items()
+                name: {pair.source_id for pair in values} for name, values in pairs.items()
             }
             self.assertFalse(source_sets["train"] & source_sets["validation"])
             self.assertFalse(source_sets["train"] & source_sets["test"])

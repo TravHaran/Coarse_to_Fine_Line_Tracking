@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -88,10 +88,14 @@ def adaptive_weighted_vote(
                 raise ValueError(f"Judge {name!r} proposed invalid new line {candidate!r}")
             reliability = judge_reliabilities[name].get(old_line)
             if reliability is None:
-                raise ValueError(f"Missing reliability estimate for active judge {name!r}, old line {old_line}")
+                raise ValueError(
+                    f"Missing reliability estimate for active judge {name!r}, old line {old_line}"
+                )
             reliability = float(reliability)
             if not math.isfinite(reliability) or not 0 <= reliability <= 1:
-                raise ValueError(f"Reliability for judge {name!r}, old line {old_line} must be in [0, 1]")
+                raise ValueError(
+                    f"Reliability for judge {name!r}, old line {old_line} must be in [0, 1]"
+                )
             per_judge_predictions[name] = candidate
             per_judge_reliability[name] = reliability
             active_weights[name] = reliability
@@ -111,12 +115,12 @@ def adaptive_weighted_vote(
             status = "zero-reliability"
         else:
             candidate_shares = {
-                candidate: weight / total_weight
-                for candidate, weight in candidate_weights.items()
+                candidate: weight / total_weight for candidate, weight in candidate_weights.items()
             }
             top_share = max(candidate_shares.values(), default=0.0)
             top_candidates = [
-                candidate for candidate, share in candidate_shares.items()
+                candidate
+                for candidate, share in candidate_shares.items()
                 if math.isclose(share, top_share, rel_tol=0.0, abs_tol=1e-12)
             ]
             winner = top_candidates[0] if len(top_candidates) == 1 else None
@@ -175,7 +179,9 @@ def adaptive_weighted_vote(
         ):
             for old_line in claimants:
                 decisions[old_line] = _set_status(decisions[old_line], "unresolved-conflict-tie")
-            conflicts.append(MappingConflict(new_line, tuple(sorted(claimants)), None, "tied-evidence"))
+            conflicts.append(
+                MappingConflict(new_line, tuple(sorted(claimants)), None, "tied-evidence")
+            )
             continue
 
         winner_old = ranked[0]
@@ -183,7 +189,11 @@ def adaptive_weighted_vote(
         for old_line in claimants:
             if old_line != winner_old:
                 decisions[old_line] = _set_status(decisions[old_line], "unresolved-conflict-lost")
-        conflicts.append(MappingConflict(new_line, tuple(sorted(claimants)), winner_old, "strongest-evidence-wins"))
+        conflicts.append(
+            MappingConflict(
+                new_line, tuple(sorted(claimants)), winner_old, "strongest-evidence-wins"
+            )
+        )
 
     return AdaptiveVotingResult(
         dict(sorted(final_mapping.items())),

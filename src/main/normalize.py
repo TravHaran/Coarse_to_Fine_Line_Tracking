@@ -1,5 +1,6 @@
 import re
 
+
 def normalize_file(file_path: str) -> list[str]:
     """normalizes every line in a source-code file."""
     with open(file_path, "r", encoding="utf-8") as file:
@@ -16,11 +17,7 @@ def normalize_line(line: str) -> str:
         return f"LITERALPLACEHOLDER{len(literals) - 1}"
 
     # protects string literals and character literals
-    line = re.sub(
-        r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
-        save_literal,
-        line
-    )
+    line = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', save_literal, line)
 
     # normalizes whitespaces and uppercase characters
     line = re.sub(r"\s+", " ", line).strip().lower()

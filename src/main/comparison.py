@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import statistics
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-import statistics
-from typing import Iterable
 
 from .baseline_diff import BaselineDiffEngine
 from .dataset_loader import DatasetPair, load_dataset
@@ -44,12 +44,14 @@ def engine_catalog() -> list[tuple[str, object]]:
     engines: list[tuple[str, object]] = [("Python difflib baseline", BaselineDiffEngine())]
     engines.extend((judge.name, judge) for judge in line_judges())
     engines.extend((judge.name, judge) for judge in token_judges())
-    engines.extend([
-        ("Four-judge line ensemble", four_line_judge_ensemble()),
-        ("Four-judge token ensemble", four_token_judge_ensemble()),
-        ("Full eight-judge ensemble", EnsembleDiffEngine()),
-        ("Full ensemble + movement", full_ensemble_with_movement()),
-    ])
+    engines.extend(
+        [
+            ("Four-judge line ensemble", four_line_judge_ensemble()),
+            ("Four-judge token ensemble", four_token_judge_ensemble()),
+            ("Full eight-judge ensemble", EnsembleDiffEngine()),
+            ("Full ensemble + movement", full_ensemble_with_movement()),
+        ]
+    )
     return engines
 
 
@@ -70,10 +72,9 @@ def compare_engine(
 
     repeated_results: list[list[EvaluationResult]] = []
     for _ in range(repeats):
-        repeated_results.append([
-            evaluate_pair(engine, pair, EvaluationMode.PARTIAL, detailed=True)
-            for pair in pairs
-        ])
+        repeated_results.append(
+            [evaluate_pair(engine, pair, EvaluationMode.PARTIAL, detailed=True) for pair in pairs]
+        )
 
     first_results = repeated_results[0]
     total_mappings = sum(result.total_ground_truth_mappings for result in first_results)
@@ -82,9 +83,16 @@ def compare_engine(
     missing = sum(result.missing_predictions for result in first_results)
     scored_ground_truth = correct + missing
     accuracy = correct / scored_ground_truth if scored_ground_truth else 1.0
-    precision = correct / (correct + incorrect) if correct + incorrect else (1.0 if not scored_ground_truth else 0.0)
+    precision = (
+        correct / (correct + incorrect)
+        if correct + incorrect
+        else (1.0 if not scored_ground_truth else 0.0)
+    )
     coverage = correct / scored_ground_truth if scored_ground_truth else 1.0
-    runtimes = [sum(result.execution_time_seconds for result in pass_results) for pass_results in repeated_results]
+    runtimes = [
+        sum(result.execution_time_seconds for result in pass_results)
+        for pass_results in repeated_results
+    ]
     accepted = sum(
         pair.old_line_count - result.unmatched_old_lines
         for pair, result in zip(pairs, first_results)
@@ -94,7 +102,8 @@ def compare_engine(
         (result.name, error)
         for result in first_results
         for error in result.errors
-        if error.old_line > 0 and error.predicted_new_line > 0
+        if error.old_line > 0
+        and error.predicted_new_line > 0
         and error.predicted_new_line != error.expected_new_line
     )
     return ComparisonRow(
@@ -128,11 +137,15 @@ def render_markdown(rows: list[ComparisonRow], repeats: int) -> str:
     lines = [
         "# Ensemble Diff Comparative Benchmark",
         "",
-        f"Repeated runs per engine: **{repeats}**. Runtime is the median total engine-call time "
-        "across dataset pairs; Git process and temporary-file overhead are included.",
+        (
+            f"Repeated runs per engine: **{repeats}**. Runtime is the median total engine-call time "
+            "across dataset pairs; Git process and temporary-file overhead are included."
+        ),
         "",
-        "Partial correspondence scoring excludes ground-truth rows containing `-1` from the "
-        "accuracy/coverage denominator. Unmatched old lines are unresolved, not confirmed deletions.",
+        (
+            "Partial correspondence scoring excludes ground-truth rows containing `-1` from the "
+            "accuracy/coverage denominator. Unmatched old lines are unresolved, not confirmed deletions."
+        ),
         "",
         "| Engine | GT rows | Correct | Incorrect | Missing | Accuracy | Precision | Coverage | Median ms | Accepted | Unresolved old |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",

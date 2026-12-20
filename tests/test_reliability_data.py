@@ -67,8 +67,14 @@ class TestReliabilityTrainingRows(unittest.TestCase):
         self.assertEqual(
             [judge.name for judge in default_judges()],
             [
-                "Myers-Line", "Minimal-Line", "Patience-Line", "Histogram-Line",
-                "Myers-Token", "Minimal-Token", "Patience-Token", "Histogram-Token",
+                "Myers-Line",
+                "Minimal-Line",
+                "Patience-Line",
+                "Histogram-Line",
+                "Myers-Token",
+                "Minimal-Token",
+                "Patience-Token",
+                "Histogram-Token",
             ],
         )
 

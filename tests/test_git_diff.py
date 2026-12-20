@@ -3,16 +3,14 @@ from unittest.mock import patch
 
 from src.main.git_diff import (
     GitDiffError,
-    parse_unified_diff,
     git_diff,
+    parse_unified_diff,
 )
 
 
 class TestUnifiedDiffParser(unittest.TestCase):
     def test_maps_unchanged_lines_around_replacement(self):
-        patch_text = (
-            "--- old\n+++ new\n@@ -2,2 +2,2 @@\n-old\n-keep?\n+new\n+also new\n"
-        )
+        patch_text = "--- old\n+++ new\n@@ -2,2 +2,2 @@\n-old\n-keep?\n+new\n+also new\n"
         parsed = parse_unified_diff(patch_text, 4, 4)
         self.assertEqual(parsed.mapping, {1: 1, 4: 4})
         self.assertEqual(parsed.regions[0].old_lines, (2, 3))
@@ -34,7 +32,9 @@ class TestUnifiedDiffParser(unittest.TestCase):
         self.assertEqual(parse_unified_diff("", 2, 2).mapping, {1: 1, 2: 2})
 
     def test_no_trailing_newline_marker_does_not_change_coordinates(self):
-        patch_text = "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n"
+        patch_text = (
+            "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n"
+        )
         parsed = parse_unified_diff(patch_text, 1, 1)
         self.assertEqual(parsed.regions[0].old_lines, (1,))
         self.assertEqual(parsed.regions[0].new_lines, (1,))
@@ -67,9 +67,11 @@ class TestGitDiffIntegration(unittest.TestCase):
             stdout = ""
             stderr = "failed"
 
-        with patch("src.main.git_diff.subprocess.run", return_value=Completed()):
-            with self.assertRaisesRegex(GitDiffError, "status 2"):
-                git_diff(["a"], ["b"])
+        with (
+            patch("src.main.git_diff.subprocess.run", return_value=Completed()),
+            self.assertRaisesRegex(GitDiffError, "status 2"),
+        ):
+            git_diff(["a"], ["b"])
 
 
 if __name__ == "__main__":

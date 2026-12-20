@@ -28,9 +28,13 @@ class TestReliabilityTraining(unittest.TestCase):
         validation = []
         for judge in JUDGE_NAMES:
             for index in range(60):
-                training.append(_example(judge, f"train-{index // 10}", index % 2, float(index % 2)))
+                training.append(
+                    _example(judge, f"train-{index // 10}", index % 2, float(index % 2))
+                )
             for index in range(10):
-                validation.append(_example(judge, f"validation-{index}", index % 2, float(index % 2)))
+                validation.append(
+                    _example(judge, f"validation-{index}", index % 2, float(index % 2))
+                )
         cls.bundle, cls.metrics = train_reliability_models(
             training,
             validation,
@@ -64,10 +68,18 @@ class TestReliabilityTraining(unittest.TestCase):
         training = [_example(judge, "single", 1, 1.0) for judge in JUDGE_NAMES[:1]]
         bundle, metrics = train_reliability_models(training, [], random_seed=4)
         self.assertEqual(metrics[JUDGE_NAMES[0]]["model_kind"], "constant_probability")
-        self.assertEqual(metrics[JUDGE_NAMES[0]]["class_distribution"], {"incorrect": 0, "correct": 1})
+        self.assertEqual(
+            metrics[JUDGE_NAMES[0]]["class_distribution"], {"incorrect": 0, "correct": 1}
+        )
         self.assertEqual(metrics[JUDGE_NAMES[1]]["training_examples"], 0)
-        self.assertEqual(correct_class_probability(bundle["models"][JUDGE_NAMES[0]], [0.0] * len(FEATURE_NAMES)), 1.0)
-        self.assertEqual(correct_class_probability(bundle["models"][JUDGE_NAMES[1]], [0.0] * len(FEATURE_NAMES)), 0.0)
+        self.assertEqual(
+            correct_class_probability(bundle["models"][JUDGE_NAMES[0]], [0.0] * len(FEATURE_NAMES)),
+            1.0,
+        )
+        self.assertEqual(
+            correct_class_probability(bundle["models"][JUDGE_NAMES[1]], [0.0] * len(FEATURE_NAMES)),
+            0.0,
+        )
 
     def test_model_bundle_serializes_and_requires_explicit_trust(self):
         bundle = self.bundle
@@ -79,7 +91,12 @@ class TestReliabilityTraining(unittest.TestCase):
             loaded = load_reliability_bundle(destination, trusted=True)
             self.assertEqual(tuple(loaded["feature_names"]), FEATURE_NAMES)
             self.assertEqual(tuple(loaded["judge_names"]), JUDGE_NAMES)
-            self.assertGreaterEqual(correct_class_probability(loaded["models"][JUDGE_NAMES[0]], [0.0] * len(FEATURE_NAMES)), 0.0)
+            self.assertGreaterEqual(
+                correct_class_probability(
+                    loaded["models"][JUDGE_NAMES[0]], [0.0] * len(FEATURE_NAMES)
+                ),
+                0.0,
+            )
 
     def test_model_schema_rejects_incompatible_feature_order(self):
         invalid = dict(self.bundle)
@@ -110,10 +127,7 @@ class TestReliabilityTraining(unittest.TestCase):
             {1: 1, 2: 2},
             (),
         )
-        models = {
-            judge: ConstantProbabilityModel(1.0, len(FEATURE_NAMES))
-            for judge in JUDGE_NAMES
-        }
+        models = {judge: ConstantProbabilityModel(1.0, len(FEATURE_NAMES)) for judge in JUDGE_NAMES}
         threshold, metrics = select_validation_weight_threshold(models, [validation_pair])
         self.assertEqual(threshold, 2.0)
         self.assertEqual(metrics["validation_correct"], 2)
