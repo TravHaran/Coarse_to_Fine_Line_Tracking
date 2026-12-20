@@ -1,7 +1,7 @@
 from pathlib import Path
 from time import perf_counter
 from statistics import median
-import csv, platform, subprocess
+import csv
 from src.main.coarse_to_fine import CoarseToFineEngine
 from src.main.combined_benchmark import instructor_pairs
 from src.main.dataset_loader import load_dataset
